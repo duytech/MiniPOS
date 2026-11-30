@@ -27,25 +27,30 @@ Applies to variables, fields, properties, parameters, and methods that return a 
 
 A method that returns a boolean meets both rules: `Is`, `Has` or `Can` counts as its verb.
 
-## 3. Name a calculation that needs explaining
+## 3. Put an operator expression in a variable before passing it or testing it
 
-When a reader has to work out what an expression means, put it in a variable named for what it holds.
-An expression needs a name when any of these holds:
-- Read aloud, it means something its symbols don't say: `share * (parts - 1)` is "the total of the other shares".
-- You would write a comment to explain it: the variable name replaces the comment.
-- It mixes operators of different precedence, or needs parentheses to read right: `a - b * (c - 1)`,
-  `x ?? y > z && w`.
-- It computes a value the business has a name for, such as subtotal, leftover or discounted total.
-- The same expression appears more than once.
+An expression with operators that involves two or more locals or calls goes into a variable named for what it holds
+before it is passed as an argument to a method, function or constructor, or used as an `if` condition. Any operator
+counts (`+`, `==`, `&&`, `??`, `?:`, `is`, ...). The variable may hold any number of operators.
+
+How to count:
+- Each local variable or parameter counts once, together with its members: `order.Total` and `order.Tip` are one.
+- Each function or method call counts once: `isConflict(error)`, `decimal.Round(amount, DecimalPlaces)`.
+- Constants do not count: `const` fields and locals, `static readonly` fields, enum members (`EntityState.Unchanged`),
+  module-level constants in TypeScript (`SPLIT_URL`). Fields, members of `this` and literals do not count either.
+  A TypeScript local declared with `const` is a variable and counts.
 
 Stay inline:
-- One operation whose operand names already say what it is, assigned to a variable named for the result:
-  `var itemTotal = unitPrice * quantity;`.
-- Common index arithmetic: `i + 1`, `items.Count - 1`.
+- One local with literals or constants: `if (!isOpen)`, `Foo(count - 1)`, `if (total > MaxTotal)`,
+  `if (type.IsByRef || type.IsArray)`.
+- A one-line lambda passed as an argument, such as `.Where(i => i.Quantity > minQuantity)`.
 
 | Do | Don't |
 |----|-------|
-| `var otherSharesTotal = share * (parts - 1);`<br>`var firstShare = amount - otherSharesTotal;` | `shares[0] = amount - share * (parts - 1);` |
+| `var firstShare = amount - share * (parts - 1);`<br>`shares.Add(firstShare);` | `shares.Add(amount - share * (parts - 1));` |
+| `var canAddMore = total < limit && isOpen;`<br>`if (canAddMore)` | `if (total < limit && isOpen)` |
+| `const isExpected = isConflict(error) \|\| isNotFound(error);`<br>`if (isExpected)` | `if (isConflict(error) \|\| isNotFound(error))` |
+| `var fullName = firstName + " " + lastName;`<br>`Greet(fullName);` | `Greet(firstName + " " + lastName);` |
 
 ## 4. Extract a block that does one job
 
