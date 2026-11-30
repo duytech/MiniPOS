@@ -3,7 +3,7 @@
 Naming and readability rules for C# (`src/`, `tests/`) and TypeScript (`web/`). Some existing code predates them:
 follow this file, not the surrounding code.
 
-## Methods start with a verb
+## 1. Methods start with a verb
 
 Framework-required method names are exempt, such as Angular lifecycle hooks `ngOnInit` and `ngOnDestroy`. Also exempt:
 static factory methods that create a value (`Money.Zero`, `OrderDto.From`, `OrderErrors.NotOpen`), `[LoggerMessage]`
@@ -14,7 +14,7 @@ log methods, and test method names, which read as behavior sentences.
 | `CalculateTotals`, `AddItem`, `GetById` | `Totals`, `ItemAdd`, `ById` |
 | `loadOrders`, `formatStatus` | `orders`, `statusText` |
 
-## Booleans start with `Is`, `Has` or `Can`
+## 2. Booleans start with `Is`, `Has` or `Can`
 
 Applies to variables, fields, properties, parameters, and methods that return a boolean. In camelCase use `is`, `has`,
 `can`.
@@ -27,15 +27,32 @@ Applies to variables, fields, properties, parameters, and methods that return a 
 
 A method that returns a boolean meets both rules: `Is`, `Has` or `Can` counts as its verb.
 
-## Name a calculation that needs explaining
+## 3. Put an operator expression in a variable before passing it or testing it
 
-When a reader has to work out what an expression means, put it in a variable named for what it holds.
+An expression with operators that involves two or more locals or calls goes into a variable named for what it holds
+before it is passed as an argument to a method, function or constructor, or used as an `if` condition. Any operator
+counts (`+`, `==`, `&&`, `??`, `?:`, `is`, ...). The variable may hold any number of operators.
+
+How to count:
+- Each local variable or parameter counts once, together with its members: `order.Total` and `order.Tip` are one.
+- Each function or method call counts once: `isConflict(error)`, `decimal.Round(amount, DecimalPlaces)`.
+- Constants do not count: `const` fields and locals, `static readonly` fields, enum members (`EntityState.Unchanged`),
+  module-level constants in TypeScript (`SPLIT_URL`). Fields, members of `this` and literals do not count either.
+  A TypeScript local declared with `const` is a variable and counts.
+
+Stay inline:
+- One local with literals or constants: `if (!isOpen)`, `Foo(count - 1)`, `if (total > MaxTotal)`,
+  `if (type.IsByRef || type.IsArray)`.
+- A one-line lambda passed as an argument, such as `.Where(i => i.Quantity > minQuantity)`.
 
 | Do | Don't |
 |----|-------|
-| `var otherSharesTotal = share * (parts - 1);`<br>`var firstShare = amount - otherSharesTotal;` | `shares[0] = amount - share * (parts - 1);` |
+| `var firstShare = amount - share * (parts - 1);`<br>`shares.Add(firstShare);` | `shares.Add(amount - share * (parts - 1));` |
+| `var canAddMore = total < limit && isOpen;`<br>`if (canAddMore)` | `if (total < limit && isOpen)` |
+| `const isExpected = isConflict(error) \|\| isNotFound(error);`<br>`if (isExpected)` | `if (isConflict(error) \|\| isNotFound(error))` |
+| `var fullName = firstName + " " + lastName;`<br>`Greet(fullName);` | `Greet(firstName + " " + lastName);` |
 
-## Extract a block that does one job
+## 4. Extract a block that does one job
 
 When a loop or a few steps inside a method do one job, move them into a function named for that job. The calling
 method then reads as a list of steps.
@@ -44,7 +61,7 @@ method then reads as a list of steps.
 |----|-------|
 | `shares[FindIndexOfLargest(partSubtotals)] += leftover;` | `var largest = 0;`<br>`for (var i = 1; i < partSubtotals.Count; i++) { … }`<br>`shares[largest] += leftover;` |
 
-## Name a long call before passing it on
+## 5. Name a long call before passing it on
 
 When an argument is itself a long call, put its result in a variable named for what it holds, then pass the variable.
 A call is long when it spans more than one line, or when it nests calls two or more levels deep inside the argument.
@@ -60,7 +77,7 @@ Stay inline:
 |----|-------|
 | `var splitParts = Enumerable.Range(0, parts)`<br>`    .Select(i => new SplitPart(…))`<br>`    .ToList();`<br>`return Result.Ok<IReadOnlyList<SplitPart>>(splitParts);` | `return Result.Ok<IReadOnlyList<SplitPart>>(Enumerable.Range(0, parts)`<br>`    .Select(i => new SplitPart(…))`<br>`    .ToList());` |
 
-## Name a lambda that spans lines
+## 6. Name a lambda that spans lines
 
 C# only. When a lambda spans more than one line or has a block body `{ … }`, move it into a local function named for
 what it does or returns, then use the function. A cast such as `(Func<…>)` that the lambda needed is replaced by the

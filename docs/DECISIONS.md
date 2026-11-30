@@ -452,3 +452,15 @@ Important design decisions: what, why, when. Newest first.
   projects). The numbers it found have names: `Money.DecimalPlaces`, `Percentage.Hundred`, and the column lengths in
   `OrderConfiguration`. S121 (every `if`/loop needs braces) stays off.
 - **Why:** the owner's choice. S121 would undo the S3973 decision (#173): the stacked `foreach` loops stay.
+
+## 2026-11-23: Coding standards rule 3: no operator expression as an argument or `if` condition (#180)
+- **What:** an expression with any operator that involves two or more locals or calls goes into a named variable
+  before it is passed as an argument or used as an `if` condition. A local or parameter counts once with its members;
+  each call counts once; constants (`const`, `static readonly`, enum members, TypeScript module-level constants),
+  fields, members of `this` and literals do not count. A TypeScript local declared with `const` counts.
+  So `if (!isOpen)` and `if (type.IsByRef || type.IsArray)` stay inline. The variable may hold any number of operators.
+  One-line lambdas passed as arguments are exempt. This replaces the judgement criteria ("a reader has to work out what it means").
+- **Why:** the owner's choice: a fixed check reads the same to every reader and agent; the criteria did not. A limit of
+  one operator per expression was tried first and dropped. A list of counted operators was tried next and dropped:
+  any operator counts, so there is no list to look up.
+- **Trade-off, accepted:** much existing code breaks the rule; this change does not touch it.
