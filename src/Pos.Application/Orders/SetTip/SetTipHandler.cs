@@ -21,7 +21,8 @@ public sealed class SetTipHandler(IOrderRepository orders, ILogger<SetTipHandler
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }
 
-        if (order.TipRate != command.Rate)
+        var isTipChanged = order.TipRate != command.Rate;
+        if (isTipChanged)
         {
             order.TipRate = command.Rate;
             order.SavedSplitParts.Clear();

@@ -17,13 +17,14 @@ public readonly record struct Money
 
     public Money(decimal amount, Currency currency)
     {
-        if (decimal.Round(amount, DecimalPlaces) != amount)
+        var wholeCents = decimal.Round(amount, DecimalPlaces);
+        if (wholeCents != amount)
         {
             throw new ArgumentException($"Money must be in whole cents, got {amount}.", nameof(amount));
         }
 
         // Normalize the scale (1.5m and 1.500m both become 1.50m) so equal amounts compare and print the same.
-        Amount = decimal.Round(amount, DecimalPlaces) + ZeroAtCentScale;
+        Amount = wholeCents + ZeroAtCentScale;
         Currency = currency;
     }
 
@@ -47,13 +48,15 @@ public readonly record struct Money
     public static Money operator +(Money left, Money right)
     {
         EnsureSameCurrency(left, right);
-        return new Money(left.Amount + right.Amount, left.Currency);
+        var sum = left.Amount + right.Amount;
+        return new Money(sum, left.Currency);
     }
 
     public static Money operator -(Money left, Money right)
     {
         EnsureSameCurrency(left, right);
-        return new Money(left.Amount - right.Amount, left.Currency);
+        var difference = left.Amount - right.Amount;
+        return new Money(difference, left.Currency);
     }
 
     public static Money operator *(Money money, int quantity) => new(money.Amount * quantity, money.Currency);
@@ -62,7 +65,8 @@ public readonly record struct Money
 
     private static void EnsureSameCurrency(Money left, Money right)
     {
-        if (left.Currency != right.Currency)
+        var isSameCurrency = left.Currency == right.Currency;
+        if (!isSameCurrency)
         {
             throw new InvalidOperationException($"Cannot combine {left.Currency} and {right.Currency}.");
         }

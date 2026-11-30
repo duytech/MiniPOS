@@ -53,13 +53,16 @@ public sealed class ChangeOrderMenuItemQuantityHandler(IOrderRepository orders,
 
     private static Error? ChangeQuantity(Order order, OrderMenuItem item, int quantity)
     {
-        if (quantity == item.Quantity)
+        var isSameQuantity = quantity == item.Quantity;
+        if (isSameQuantity)
         {
             return null;
         }
 
         var newSubtotal = OrderPricing.CalculateSubtotalWithQuantity(order, item, quantity);
-        if (order.DiscountAmount is { } discount && !OrderRules.CanFitFixedDiscount(discount, newSubtotal))
+        // No fixed discount is a zero discount, which fits any subtotal.
+        var discount = order.DiscountAmount ?? Money.Zero(order.Currency);
+        if (!OrderRules.CanFitFixedDiscount(discount, newSubtotal))
         {
             return OrderErrors.DiscountExceedsNewSubtotal($"A quantity of {quantity}", discount, newSubtotal);
         }

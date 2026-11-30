@@ -125,7 +125,8 @@ export async function expectPartsMatch(page: Page, split: ApiSplit): Promise<voi
       const cell = rows.nth(i).getByTestId(`split-part-${field}`);
       await expect(cell, `part ${i + 1} ${field} shown once`).toHaveCount(1);
       const text = await cell.textContent();
-      if (shownCents(text) !== apiCents(part[field])) {
+      const isAmountSame = shownCents(text) === apiCents(part[field]);
+      if (!isAmountSame) {
         mismatches.push(`part ${i + 1} ${field} shown ${text?.trim()} API ${part[field]}`);
       }
     }

@@ -21,7 +21,8 @@ public sealed class SetPaymentMethodHandler(IOrderRepository orders, ILogger<Set
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }
 
-        if (order.PaymentMethod != command.PaymentMethod)
+        var isPaymentMethodChanged = order.PaymentMethod != command.PaymentMethod;
+        if (isPaymentMethodChanged)
         {
             order.PaymentMethod = command.PaymentMethod;
             order.SavedSplitParts.Clear();

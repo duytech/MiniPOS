@@ -464,3 +464,11 @@ Important design decisions: what, why, when. Newest first.
   one operator per expression was tried first and dropped. A list of counted operators was tried next and dropped:
   any operator counts, so there is no list to look up.
 - **Trade-off, accepted:** much existing code breaks the rule; this change does not touch it.
+
+## 2026-11-30: Apply coding standards rule 3 to existing code (#182)
+- **What:** every operator expression with two or more locals or calls that was passed as an argument or used as an
+  `if` condition is now a named variable (48 places in `src/`, `tests/` and `web/`). An expression inside an object or
+  array literal passed as an argument counts as passed (added to rule 3). Where a pattern variable had to stay in scope,
+  the code uses guard clauses (`CallScanner`) or a default value (`order.DiscountAmount ?? Money.Zero(...)`, since no
+  fixed discount fits any subtotal) instead of a nested `if`, which Sonar S1066 rejects.
+- **Why:** rule 3 was written as a fixed check (#180); the trade-off of leaving old code was dropped at the owner's request.

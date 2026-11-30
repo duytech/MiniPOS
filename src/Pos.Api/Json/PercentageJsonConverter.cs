@@ -13,7 +13,9 @@ public sealed class PercentageJsonConverter : JsonConverter<Percentage>
 {
     public override Percentage Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetDecimal(out var value))
+        var value = 0m;
+        var isNumber = reader.TokenType == JsonTokenType.Number && reader.TryGetDecimal(out value);
+        if (!isNumber)
         {
             throw new JsonException("A percentage must be a number.");
         }
@@ -23,7 +25,8 @@ public sealed class PercentageJsonConverter : JsonConverter<Percentage>
             throw new JsonException("A percentage cannot be negative.");
         }
 
-        if (decimal.Round(value, Percentage.MaxDecimalPlaces) != value)
+        var roundedValue = decimal.Round(value, Percentage.MaxDecimalPlaces);
+        if (roundedValue != value)
         {
             throw new JsonException($"A percentage can have at most {Percentage.MaxDecimalPlaces} decimal places.");
         }

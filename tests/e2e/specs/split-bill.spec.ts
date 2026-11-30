@@ -56,7 +56,8 @@ test('builds a split on the detail page; preview and saved split equal the API',
   const [a, b] = itemIdsOf(order, names);
   const previews: string[] = [];
   page.on('request', (r) => {
-    if (r.method() === 'POST' && isPreview(r.url(), orderId)) previews.push(r.postData() ?? '');
+    const isPreviewRequest = r.method() === 'POST' && isPreview(r.url(), orderId);
+    if (isPreviewRequest) previews.push(r.postData() ?? '');
   });
 
   await openDetail(page, orderId);

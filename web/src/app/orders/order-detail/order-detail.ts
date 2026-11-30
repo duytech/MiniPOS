@@ -109,7 +109,8 @@ export class OrderDetail {
       // The latest order on screen: the one the previous write (or reload) returned.
       const order = this.state().order;
       const item = order?.items.find((l) => l.id === write.itemId);
-      if (!order || order.status !== 'Open' || !item) {
+      const canWrite = order?.status === 'Open' && item !== undefined;
+      if (!canWrite) {
         return EMPTY; // the item is already gone (e.g. a second click on Remove) or the order is read-only
       }
 
@@ -133,7 +134,8 @@ export class OrderDetail {
   }
 
   private handleWriteError(id: string, error: unknown): Observable<Patch> {
-    if (isConflict(error) || isNotFound(error)) {
+    const isOrderChanged = isConflict(error) || isNotFound(error);
+    if (isOrderChanged) {
       // Someone else changed the order (or removed the item): show the latest version.
       return this.reload(id);
     }

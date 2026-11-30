@@ -53,13 +53,15 @@ public class MoneyTests
     [Fact]
     public void Adds_exact_cents()
     {
-        Assert.Equal(Money.Usd(0.30m), Money.Usd(0.10m) + Money.Usd(0.20m));
+        var sum = Money.Usd(0.10m) + Money.Usd(0.20m);
+        Assert.Equal(Money.Usd(0.30m), sum);
     }
 
     [Fact]
     public void Subtracts_exact_cents()
     {
-        Assert.Equal(Money.Usd(0.10m), Money.Usd(0.30m) - Money.Usd(0.20m));
+        var difference = Money.Usd(0.30m) - Money.Usd(0.20m);
+        Assert.Equal(Money.Usd(0.10m), difference);
     }
 
     [Fact]

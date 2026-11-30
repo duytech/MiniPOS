@@ -85,6 +85,8 @@ export class OrdersList {
   protected readonly state = toSignal(this.state$, { initialValue: INITIAL_STATE });
 
   protected readonly result = computed(() => this.state().result);
+  /** Loading while a previous result is still on screen. */
+  protected readonly isReloading = computed(() => this.state().isLoading && this.result() !== null);
   protected readonly firstRow = computed(() => {
     const result = this.result();
     return result && result.items.length ? (result.page - 1) * result.pageSize + 1 : 0;

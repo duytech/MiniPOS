@@ -38,7 +38,8 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
 
         foreach (var order in ChangeTracker.Entries<Order>())
         {
-            if (order.State == EntityState.Unchanged && changedOrderIds.Contains(order.Entity.Id))
+            var isUnchangedWithChangedChildren = order.State == EntityState.Unchanged && changedOrderIds.Contains(order.Entity.Id);
+            if (isUnchangedWithChangedChildren)
             {
                 order.State = EntityState.Modified;
             }

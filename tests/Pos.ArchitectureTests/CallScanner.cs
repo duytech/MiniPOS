@@ -50,13 +50,27 @@ internal static class CallScanner
         foreach (var method in type.Methods.Where(m => m.HasBody))
         foreach (var instruction in method.Body.Instructions)
         {
-            if (instruction.OpCode.Code is Code.Call or Code.Callvirt or Code.Ldftn
-                && instruction.Operand is MethodReference called
-                && matches(called, instruction))
+            if (FindMatchingCall(instruction, matches) is { } called)
             {
                 yield return ($"{SourceType(type).FullName}.{SourceMethodName(type, method)}", called.FullName);
             }
         }
+    }
+
+    /// <summary>The method <paramref name="instruction"/> calls (or loads), when <paramref name="matches"/> accepts it.</summary>
+    private static MethodReference? FindMatchingCall(Instruction instruction, Func<MethodReference, Instruction, bool> matches)
+    {
+        if (instruction.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Ldftn))
+        {
+            return null;
+        }
+
+        if (instruction.Operand is not MethodReference called)
+        {
+            return null;
+        }
+
+        return matches(called, instruction) ? called : null;
     }
 
     private static bool IsResult(TypeReference type) =>

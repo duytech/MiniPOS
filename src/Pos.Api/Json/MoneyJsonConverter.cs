@@ -13,12 +13,15 @@ public sealed class MoneyJsonConverter : JsonConverter<Money>
 {
     public override Money Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetDecimal(out var amount))
+        var amount = 0m;
+        var isNumber = reader.TokenType == JsonTokenType.Number && reader.TryGetDecimal(out amount);
+        if (!isNumber)
         {
             throw new JsonException("Money must be a number.");
         }
 
-        if (decimal.Round(amount, Money.DecimalPlaces) != amount)
+        var wholeCents = decimal.Round(amount, Money.DecimalPlaces);
+        if (wholeCents != amount)
         {
             throw new JsonException("Money must have at most 2 decimal places.");
         }

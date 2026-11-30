@@ -48,7 +48,8 @@ public static class OrderSplitting
             partSubtotals.Add(partSubtotal);
         }
 
-        if (assignedItemIds.Count != order.Items.Count)
+        var isEveryItemAssigned = assignedItemIds.Count == order.Items.Count;
+        if (!isEveryItemAssigned)
         {
             return InvalidSplit("Every item of the order must be in a part of the split.");
         }
@@ -59,15 +60,13 @@ public static class OrderSplitting
         var taxes = AllocateAmountToPart(totals.Tax, partSubtotals, totals.Subtotal);
         var tips = AllocateAmountToPart(totals.Tip, partSubtotals, totals.Subtotal);
 
-        var splitParts = itemIdsPerPart.Select((itemIds, i) => new SplitPart(
-                itemIds.ToList(),
-                partSubtotals[i],
-                discounts[i],
-                surcharges[i],
-                taxes[i],
-                tips[i],
-                Total: partSubtotals[i] - discounts[i] + surcharges[i] + taxes[i] + tips[i]))
-            .ToList();
+        SplitPart ToSplitPart(IReadOnlyCollection<Guid> itemIds, int i)
+        {
+            var total = partSubtotals[i] - discounts[i] + surcharges[i] + taxes[i] + tips[i];
+            return new SplitPart(itemIds.ToList(), partSubtotals[i], discounts[i], surcharges[i], taxes[i], tips[i], total);
+        }
+
+        var splitParts = itemIdsPerPart.Select(ToSplitPart).ToList();
         return Result.Ok<IReadOnlyList<SplitPart>>(splitParts);
     }
 
@@ -97,16 +96,13 @@ public static class OrderSplitting
         var taxes = AllocateMoneyEqually(totals.Tax, parts);
         var tips = AllocateMoneyEqually(totals.Tip, parts);
 
-        var splitParts = Enumerable.Range(0, parts)
-            .Select(i => new SplitPart(
-                [],
-                subtotals[i],
-                discounts[i],
-                surcharges[i],
-                taxes[i],
-                tips[i],
-                Total: subtotals[i] - discounts[i] + surcharges[i] + taxes[i] + tips[i]))
-            .ToList();
+        SplitPart ToSplitPart(int i)
+        {
+            var total = subtotals[i] - discounts[i] + surcharges[i] + taxes[i] + tips[i];
+            return new SplitPart([], subtotals[i], discounts[i], surcharges[i], taxes[i], tips[i], total);
+        }
+
+        var splitParts = Enumerable.Range(0, parts).Select(ToSplitPart).ToList();
         return Result.Ok<IReadOnlyList<SplitPart>>(splitParts);
     }
 
@@ -125,12 +121,18 @@ public static class OrderSplitting
     /// <paramref name="amountToShare"/>.</returns>
     private static Money[] AllocateAmountToPart(Money amountToShare, List<Money> partSubtotals, Money subtotal)
     {
-        var shares = partSubtotals
-            .Select(partSubtotal => subtotal.Amount == 0m
-                ? Money.Zero(amountToShare.Currency)
-                : Money.RoundDownToCent(
-                    amountToShare.Amount * partSubtotal.Amount / subtotal.Amount, amountToShare.Currency))
-            .ToArray();
+        Money SharePart(Money partSubtotal)
+        {
+            if (subtotal.Amount == 0m)
+            {
+                return Money.Zero(amountToShare.Currency);
+            }
+
+            var exactShare = amountToShare.Amount * partSubtotal.Amount / subtotal.Amount;
+            return Money.RoundDownToCent(exactShare, amountToShare.Currency);
+        }
+
+        var shares = partSubtotals.Select(SharePart).ToArray();
 
         var leftover = shares.Aggregate(amountToShare, (rest, share) => rest - share);
         shares[FindIndexOfLargest(partSubtotals)] += leftover;
@@ -143,7 +145,8 @@ public static class OrderSplitting
         var largest = 0;
         for (var i = 1; i < amounts.Count; i++)
         {
-            if (amounts[i].Amount > amounts[largest].Amount)
+            var isLarger = amounts[i].Amount > amounts[largest].Amount;
+            if (isLarger)
             {
                 largest = i;
             }
@@ -158,7 +161,8 @@ public static class OrderSplitting
     /// </summary>
     private static Money[] AllocateMoneyEqually(Money amount, int parts)
     {
-        var share = Money.RoundDownToCent(amount.Amount / parts, amount.Currency);
+        var exactShare = amount.Amount / parts;
+        var share = Money.RoundDownToCent(exactShare, amount.Currency);
         var shares = Enumerable.Repeat(share, parts).ToArray();
         var otherSharesTotal = share * (parts - 1);
         var firstShare = amount - otherSharesTotal;

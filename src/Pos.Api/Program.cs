@@ -6,8 +6,9 @@ using Pos.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
-builder.Services.AddSingleton(builder.Configuration.GetSection(PricingOptions.SectionName).Get<PricingOptions>()
-    ?? throw new InvalidOperationException($"The '{PricingOptions.SectionName}' configuration section is missing."));
+var pricingOptions = builder.Configuration.GetSection(PricingOptions.SectionName).Get<PricingOptions>()
+    ?? throw new InvalidOperationException($"The '{PricingOptions.SectionName}' configuration section is missing.");
+builder.Services.AddSingleton(pricingOptions);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApi();
 
@@ -17,7 +18,8 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 // Development always migrates; elsewhere (the Docker image) only when Database:MigrateOnStartup is true.
-if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+var isMigrateOnStartup = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup");
+if (isMigrateOnStartup)
 {
     await app.Services.MigrateDatabaseAsync();
 }

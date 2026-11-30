@@ -27,7 +27,8 @@ public sealed class ApplyDiscountHandler(IOrderRepository orders, ILogger<ApplyD
             return Result.Fail<OrderDto>(error);
         }
 
-        if (order.DiscountRate != command.Rate || order.DiscountAmount != command.Amount)
+        var isDiscountChanged = order.DiscountRate != command.Rate || order.DiscountAmount != command.Amount;
+        if (isDiscountChanged)
         {
             order.DiscountRate = command.Rate;
             order.DiscountAmount = command.Amount;

@@ -134,9 +134,10 @@ export class OrderSplitSection {
     return state.isLoadingSplit || state.isPreviewing || state.isWriting;
   });
   /** Part count choices: 2 to the number of items (R13). */
-  protected readonly partCountChoices = computed(() =>
-    Array.from({ length: Math.max(MIN_PARTS, this.order().items.length) - 1 }, (_, i) => i + MIN_PARTS),
-  );
+  protected readonly partCountChoices = computed(() => {
+    const choiceCount = Math.max(MIN_PARTS, this.order().items.length) - 1;
+    return Array.from({ length: choiceCount }, (_, i) => i + MIN_PARTS);
+  });
   protected readonly partChoices = computed(() => Array.from({ length: this.state().draft.partCount }, (_, i) => i));
   protected readonly itemNames = computed(() => new Map(this.order().items.map((item) => [item.id, item.name])));
 
@@ -152,7 +153,8 @@ export class OrderSplitSection {
 
   protected assign(itemId: string, value: string): void {
     const draft = this.state().draft;
-    this.edits.next({ ...draft, assignments: { ...draft.assignments, [itemId]: value === '' ? null : Number(value) } });
+    const part = value === '' ? null : Number(value);
+    this.edits.next({ ...draft, assignments: { ...draft.assignments, [itemId]: part } });
   }
 
   protected getPartOf(itemId: string): number | null {
@@ -288,7 +290,8 @@ export class OrderSplitSection {
   }
 
   private handleWriteError(error: unknown, isRemove: boolean): Observable<Reducer> {
-    if (isConflict(error) || (isRemove && isNotFound(error))) {
+    const isOrderChanged = isConflict(error) || (isRemove && isNotFound(error));
+    if (isOrderChanged) {
       // The parent reloads the order and shows its "order changed" message; the new order re-reads the split.
       this.changed.emit();
       return of<Reducer>((state) => ({ ...state, isWriting: false, error: null }));

@@ -31,7 +31,8 @@ A method that returns a boolean meets both rules: `Is`, `Has` or `Can` counts as
 
 An expression with operators that involves two or more locals or calls goes into a variable named for what it holds
 before it is passed as an argument to a method, function or constructor, or used as an `if` condition. Any operator
-counts (`+`, `==`, `&&`, `??`, `?:`, `is`, ...). The variable may hold any number of operators.
+counts (`+`, `==`, `&&`, `??`, `?:`, `is`, ...). The variable may hold any number of operators. An expression inside an
+object or array literal that is passed as an argument counts as passed.
 
 How to count:
 - Each local variable or parameter counts once, together with its members: `order.Total` and `order.Tip` are one.

@@ -33,7 +33,9 @@ public sealed class RemoveOrderMenuItemHandler(IOrderRepository orders, ILogger<
         }
 
         var newSubtotal = OrderPricing.CalculateSubtotalWithQuantity(order, item, quantity: 0);
-        if (order.DiscountAmount is { } discount && !OrderRules.CanFitFixedDiscount(discount, newSubtotal))
+        // No fixed discount is a zero discount, which fits any subtotal.
+        var discount = order.DiscountAmount ?? Money.Zero(order.Currency);
+        if (!OrderRules.CanFitFixedDiscount(discount, newSubtotal))
         {
             return Result.Fail<OrderDto>(OrderErrors.DiscountExceedsNewSubtotal("Removing the item", discount, newSubtotal));
         }

@@ -35,9 +35,10 @@ internal sealed class OrderRepository(PosDbContext db) : BaseRepository<Order>(d
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
+        var skippedCount = (page - 1) * pageSize;
         var orders = await query
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Number)
-            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Skip(skippedCount).Take(pageSize)
             .Include(o => o.Items)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
