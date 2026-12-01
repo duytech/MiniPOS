@@ -472,3 +472,10 @@ Important design decisions: what, why, when. Newest first.
   the code uses guard clauses (`CallScanner`) or a default value (`order.DiscountAmount ?? Money.Zero(...)`, since no
   fixed discount fits any subtotal) instead of a nested `if`, which Sonar S1066 rejects.
 - **Why:** rule 3 was written as a fixed check (#180); the trade-off of leaving old code was dropped at the owner's request.
+
+## 2026-12-01: Coding standards rule 2: `Have` prefix and `-ing`/`-able` suffix (#184)
+- **What:** a boolean may also start with `Have`, and a variable, field, property or parameter may instead end with
+  `-ing` or `-able` (`loading`, `editable`). A method that returns a boolean still starts with `Is`, `Has`, `Have` or
+  `Can`.
+- **Why:** the owner's choice: those names read clearly. Methods keep a verb so rule 1 still holds. Existing code
+  follows the stricter old form, so nothing changes in code.
