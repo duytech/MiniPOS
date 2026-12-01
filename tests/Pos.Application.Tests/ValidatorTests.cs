@@ -99,10 +99,10 @@ public class ValidatorTests
     [InlineData(null, "10000000000.00", false)]
     public void Discount_has_exactly_one_of_rate_up_to_100_or_amount_and_the_amount_fits(string? rate, string? amount, bool isValid)
     {
-        var result = Validator<ApplyDiscountCommand>().Validate(new ApplyDiscountCommand(
-            Guid.NewGuid(),
-            rate is null ? null : new Percentage(decimal.Parse(rate, CultureInfo.InvariantCulture)),
-            amount is null ? null : Money.Usd(decimal.Parse(amount, CultureInfo.InvariantCulture))));
+        Percentage? discountRate = rate is null ? null : new Percentage(decimal.Parse(rate, CultureInfo.InvariantCulture));
+        Money? discountAmount = amount is null ? null : Money.Usd(decimal.Parse(amount, CultureInfo.InvariantCulture));
+        var result = Validator<ApplyDiscountCommand>().Validate(
+            new ApplyDiscountCommand(Guid.NewGuid(), discountRate, discountAmount));
 
         Assert.Equal(isValid, result.IsValid);
     }

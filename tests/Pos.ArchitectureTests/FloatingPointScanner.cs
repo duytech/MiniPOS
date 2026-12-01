@@ -36,7 +36,9 @@ internal static class FloatingPointScanner
     {
         var where = $"{method.DeclaringType.FullName}.{method.Name}";
 
-        if (IsFloatingPoint(method.ReturnType) || method.Parameters.Any(p => IsFloatingPoint(p.ParameterType)))
+        var hasFloatingPointSignature =
+            IsFloatingPoint(method.ReturnType) || method.Parameters.Any(p => IsFloatingPoint(p.ParameterType));
+        if (hasFloatingPointSignature)
             yield return $"{where}: signature";
 
         if (!method.HasBody) yield break;

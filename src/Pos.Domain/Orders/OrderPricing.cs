@@ -49,10 +49,13 @@ public static class OrderPricing
         var tipBase = discountedSubtotal;
         var tip = order.TipRate is { } tipRate ? CalculatePercentOf(tipBase, tipRate) : Money.Zero(order.Currency);
 
-        return new OrderTotals(subtotal, discount, surcharge, tax, tip,
-            Total: discountedSubtotal + surcharge + tax + tip);
+        var total = discountedSubtotal + surcharge + tax + tip;
+        return new OrderTotals(subtotal, discount, surcharge, tax, tip, Total: total);
     }
 
-    private static Money CalculatePercentOf(Money amount, Percentage rate) =>
-        Money.RoundToNearestCent(amount.Amount * rate.Value / Percentage.Hundred, amount.Currency);
+    private static Money CalculatePercentOf(Money amount, Percentage rate)
+    {
+        var exactPercentOf = amount.Amount * rate.Value / Percentage.Hundred;
+        return Money.RoundToNearestCent(exactPercentOf, amount.Currency);
+    }
 }

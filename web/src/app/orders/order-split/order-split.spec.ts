@@ -70,8 +70,10 @@ describe('OrderSplitSection', () => {
     element.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   };
-  const assign = (index: number, partNumber: number | null) =>
-    choose(itemSelects()[index], partNumber === null ? '' : String(partNumber - 1));
+  const assign = (index: number, partNumber: number | null) => {
+    const value = partNumber === null ? '' : String(partNumber - 1);
+    choose(itemSelects()[index], value);
+  };
   const click = (testId: string) => {
     (el(testId) as HTMLButtonElement).click();
     fixture.detectChanges();

@@ -131,8 +131,11 @@ public class OrderSplitEvenTests
             [p.Subtotal, p.Discount, p.Surcharge, p.Tax, p.Tip, p.Total],
             amount => Assert.True(amount.Amount >= 0m, $"Negative part amount {amount.Amount}.")));
 
-    private static void AssertLeftover(Money first, Money other, int partCount) =>
-        Assert.InRange((first - other).Amount, 0m, (partCount - 1) * 0.01m);
+    private static void AssertLeftover(Money first, Money other, int partCount)
+    {
+        var leftover = first - other;
+        Assert.InRange(leftover.Amount, 0m, (partCount - 1) * 0.01m);
+    }
 
     [Theory]
     [InlineData(0)]

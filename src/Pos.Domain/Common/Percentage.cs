@@ -21,7 +21,8 @@ public readonly record struct Percentage
             throw new ArgumentOutOfRangeException(nameof(value), value, "A percentage cannot be negative.");
         }
 
-        if (decimal.Round(value, MaxDecimalPlaces) != value)
+        var roundedValue = decimal.Round(value, MaxDecimalPlaces);
+        if (roundedValue != value)
         {
             throw new ArgumentException(
                 $"A percentage can have at most {MaxDecimalPlaces} decimal places, got {value}.", nameof(value));

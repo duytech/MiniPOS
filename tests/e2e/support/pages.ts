@@ -73,7 +73,8 @@ async function shownRows(rows: Locator): Promise<ShownRow[]> {
 function rowFor(rows: ShownRow[], name: string): { row: ShownRow; rest: string } | undefined {
   for (const row of rows) {
     const item = row.cells[0]?.text ?? '';
-    if (item.startsWith(name) && (item.length === name.length || /\s/.test(item[name.length]))) {
+    const isWholeName = item.startsWith(name) && (item.length === name.length || /\s/.test(item[name.length]));
+    if (isWholeName) {
       return { row, rest: item.slice(name.length).trim() };
     }
   }
@@ -85,7 +86,8 @@ function rowFor(rows: ShownRow[], name: string): { row: ShownRow; rest: string }
  * the "$x.xx each" text under the item name.
  */
 function shownUnitPrice(found: { row: ShownRow; rest: string }, unitIdx: number): string {
-  if (unitIdx >= 0 && found.row.cells[unitIdx]?.isVisible) return found.row.cells[unitIdx].text;
+  const isUnitColumnVisible = unitIdx >= 0 && found.row.cells[unitIdx]?.isVisible === true;
+  if (isUnitColumnVisible) return found.row.cells[unitIdx].text;
   const match = /^(\S+)\s+each$/.exec(found.rest);
   return match ? match[1] : `<no visible unit price; item cell rest "${found.rest}">`;
 }
@@ -110,11 +112,13 @@ export async function expectDetailMatchesApi(page: Page, order: ApiOrder): Promi
       continue;
     }
     const unit = shownUnitPrice(found, unitIdx);
-    if (shownCents(unit) !== apiCents(item.unitPrice)) {
+    const isUnitPriceSame = shownCents(unit) === apiCents(item.unitPrice);
+    if (!isUnitPriceSame) {
       mismatches.push(`${label} unit price shown ${unit} API ${item.unitPrice}`);
     }
     const total = found.row.cells[totalIdx]?.text ?? '';
-    if (shownCents(total) !== apiCents(item.itemTotal)) {
+    const isItemTotalSame = shownCents(total) === apiCents(item.itemTotal);
+    if (!isItemTotalSame) {
       mismatches.push(`${label} item total shown ${total} API ${item.itemTotal}`);
     }
   }
