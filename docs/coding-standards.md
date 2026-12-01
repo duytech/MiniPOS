@@ -14,18 +14,20 @@ log methods, and test method names, which read as behavior sentences.
 | `CalculateTotals`, `AddItem`, `GetById` | `Totals`, `ItemAdd`, `ById` |
 | `loadOrders`, `formatStatus` | `orders`, `statusText` |
 
-## 2. Booleans start with `Is`, `Has` or `Can`
+## 2. Booleans start with `Is`, `Has`, `Have` or `Can`, or end with `-ing` or `-able`
 
 Applies to variables, fields, properties, parameters, and methods that return a boolean. In camelCase use `is`, `has`,
-`can`.
+`have`, `can`. Variables, fields, properties and parameters may instead end with `-ing` or `-able`.
 
 | Do | Don't |
 |----|-------|
-| `IsOpen`, `HasDiscount`, `CanSplit` | `Open`, `Discounted`, `Splittable` |
-| `isLoading`, `hasError`, `canSave` | `loading`, `error`, `saveEnabled` |
+| `IsOpen`, `HasDiscount`, `HaveItems`, `CanSplit` | `Open`, `Discounted`, `Done` |
+| `isLoading`, `hasError`, `canSave` | `error`, `saveEnabled`, `valid` |
+| `loading`, `editable`, `Splittable` (not methods) | `bool Splittable()`, `bool Loading()` |
 | `bool CanFitFixedDiscount(...)` | `bool FixedDiscountFits(...)` |
 
-A method that returns a boolean meets both rules: `Is`, `Has` or `Can` counts as its verb.
+A method that returns a boolean must use a prefix, which meets both rules: `Is`, `Has`, `Have` or `Can` counts as its
+verb. The `-ing` and `-able` forms are not allowed for methods.
 
 ## 3. Put an operator expression in a variable before passing it or testing it
 
