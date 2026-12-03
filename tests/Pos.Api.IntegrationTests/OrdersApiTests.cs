@@ -26,8 +26,10 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
         var tea = await _client.CreateMenuItemAsync("Iced tea", 1.15m);
         var orderId = await _client.CreateOrderAsync();
 
-        await (await _client.AddItemAsync(orderId, pho, 2)).AssertSuccessAsync();
-        await (await _client.AddItemAsync(orderId, tea, 3)).AssertSuccessAsync();
+        var addPhoResponse = await _client.AddItemAsync(orderId, pho, 2);
+        await addPhoResponse.AssertSuccessAsync();
+        var addTeaResponse = await _client.AddItemAsync(orderId, tea, 3);
+        await addTeaResponse.AssertSuccessAsync();
 
         var order = await _client.GetOrderAsync(orderId);
         var items = order.GetProperty("items").EnumerateArray().ToList();
@@ -51,7 +53,8 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
         var pho = await _client.CreateMenuItemAsync("Pho", 7.70m);
         var orderId = await _client.CreateOrderAsync();
 
-        var added = await (await _client.AddItemAsync(orderId, pho, 2)).ReadDataAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, pho, 2);
+        var added = await addItemResponse.ReadDataAsync();
         var fetched = await _client.GetOrderAsync(orderId);
 
         Assert.Equal(fetched.GetRawText(), added.GetRawText());
@@ -67,7 +70,8 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
         await _client.AddItemAsync(orderId, pho, 2, "no onions");
         await _client.AddItemAsync(orderId, pho, 1);
 
-        var items = (await _client.GetOrderAsync(orderId)).GetProperty("items").EnumerateArray().ToList();
+        var order = await _client.GetOrderAsync(orderId);
+        var items = order.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(2, items.Count);
         Assert.Equal(3, items.Single(l => l.GetProperty("notes").GetString() == "no onions").GetProperty("quantity").GetInt32());
     }
@@ -111,7 +115,8 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
         var response = await _client.AddItemAsync(orderId, pho, quantity);
 
         await response.AssertErrorAsync(ErrorCode.ValidationFailed);
-        Assert.Equal(0, (await _client.GetOrderAsync(orderId)).GetProperty("items").GetArrayLength());
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal(0, order.GetProperty("items").GetArrayLength());
     }
 
     [Fact]
@@ -123,7 +128,8 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
         var response = await _client.PostAsJsonAsync($"/api/orders/{orderId}/items", new { menuItemId = pho });
 
         await response.AssertErrorAsync(ErrorCode.ValidationFailed);
-        Assert.Equal(0, (await _client.GetOrderAsync(orderId)).GetProperty("items").GetArrayLength());
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal(0, order.GetProperty("items").GetArrayLength());
     }
 
     [Fact]
@@ -134,7 +140,8 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
         var response = await _client.PostAsJsonAsync($"/api/orders/{orderId}/items", new { quantity = 1 });
 
         await response.AssertErrorAsync(ErrorCode.ValidationFailed);
-        Assert.Equal(0, (await _client.GetOrderAsync(orderId)).GetProperty("items").GetArrayLength());
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal(0, order.GetProperty("items").GetArrayLength());
     }
 
     [Fact]
@@ -168,6 +175,7 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
     {
         var response = await _client.PostAsJsonAsync("/api/menu-items", new { name = "Tea", price = 2.5m });
 
-        Assert.Equal("2.50", (await response.ReadDataAsync()).Money("price"));
+        var menuItem = await response.ReadDataAsync();
+        Assert.Equal("2.50", menuItem.Money("price"));
     }
 }

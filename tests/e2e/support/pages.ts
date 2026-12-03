@@ -34,7 +34,8 @@ export async function getOrder(api: APIRequestContext, orderId: string): Promise
 
 /** Index of the column whose header text is `header` in the first table on the page. */
 async function columnIndex(table: Locator, header: string): Promise<number> {
-  const headers = (await table.locator('thead th').allTextContents()).map((t) => t.trim());
+  const headerTexts = await table.locator('thead th').allTextContents();
+  const headers = headerTexts.map((t) => t.trim());
   const index = headers.indexOf(header);
   expect(index, `column "${header}" in headers ${JSON.stringify(headers)}`).toBeGreaterThanOrEqual(0);
   return index;
@@ -98,7 +99,8 @@ export async function expectDetailMatchesApi(page: Page, order: ApiOrder): Promi
   const rows = table.locator('tbody tr');
   await expect(rows).toHaveCount(order.items.length);
 
-  const headers = (await table.locator('thead th').allTextContents()).map((t) => t.trim());
+  const headerTexts = await table.locator('thead th').allTextContents();
+  const headers = headerTexts.map((t) => t.trim());
   const unitIdx = headers.indexOf('Unit price');
   const totalIdx = await columnIndex(table, 'Item total');
   const shown = await shownRows(rows);
@@ -127,7 +129,8 @@ export async function expectDetailMatchesApi(page: Page, order: ApiOrder): Promi
   for (const [term, field] of SUMMARY) {
     const value = summaryValue(page, term);
     await expect(value, `summary "${term}" shown`).toHaveCount(1);
-    expect(shownCents(await value.textContent()), `${term} equals API ${String(order[field])}`).toBe(
+    const shownValue = await value.textContent();
+    expect(shownCents(shownValue), `${term} equals API ${String(order[field])}`).toBe(
       apiCents(order[field]),
     );
   }
@@ -164,7 +167,8 @@ export async function expectListTotalMatchesApi(page: Page, order: ApiOrder): Pr
   await expect(row).toHaveCount(1);
   const totalIdx = await columnIndex(table, 'Total');
   const totalCell = row.locator(`td:nth-child(${totalIdx + 1})`);
-  expect(shownCents(await totalCell.textContent()), `list total equals API total ${order.total}`).toBe(
+  const shownTotal = await totalCell.textContent();
+  expect(shownCents(shownTotal), `list total equals API total ${order.total}`).toBe(
     apiCents(order.total),
   );
   return totalCell;

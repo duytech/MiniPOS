@@ -16,7 +16,8 @@ public class CreateOrderHandlerTests
         var handler = new CreateOrderHandler(_act.Orders, _act.Time,
             new PricingOptions { TaxRatePercent = 8.875m, CardSurchargePercent = 3m }, _act.Logger<CreateOrderHandler>());
 
-        var result = (await handler.HandleAsync(new CreateOrderCommand(), CancellationToken.None)).Data!;
+        var handlerResult = await handler.HandleAsync(new CreateOrderCommand(), CancellationToken.None);
+        var result = handlerResult.Data!;
 
         var order = Assert.Single(_act.Orders.Orders.Values);
         Assert.Equal(order.Id, result.Id);

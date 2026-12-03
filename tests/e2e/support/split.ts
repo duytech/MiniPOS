@@ -53,7 +53,8 @@ export function itemIdsOf(order: ApiOrder, names: string[]): string[] {
 /** GET /api/orders/{id}/split; `null` when there is no saved split. */
 export async function getSplit(api: APIRequestContext, orderId: string): Promise<ApiSplit | null> {
   const response = await api.get(`/api/orders/${orderId}/split`);
-  if ((await envelopeOf(response)).error?.code === 'SplitNotFound') return null;
+  const envelope = await envelopeOf(response);
+  if (envelope.error?.code === 'SplitNotFound') return null;
   return dataOf<ApiSplit>(response);
 }
 
@@ -114,7 +115,8 @@ export async function itemPartLabel(page: Page, name: string, allNames: string[]
 }
 
 export async function assignItem(page: Page, name: string, allNames: string[], part: number): Promise<void> {
-  await (await itemPartSelect(page, name, allNames)).selectOption({ label: `Part ${part}` });
+  const select = await itemPartSelect(page, name, allNames);
+  await select.selectOption({ label: `Part ${part}` });
 }
 
 export async function setPartCount(page: Page, count: number): Promise<void> {

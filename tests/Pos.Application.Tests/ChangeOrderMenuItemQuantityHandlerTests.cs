@@ -14,13 +14,15 @@ public class ChangeOrderMenuItemQuantityHandlerTests
         var burger = await _act.AddPricedItem(order, 12.99m, 2);
         var fries = await _act.AddPricedItem(order, 3.35m);
 
-        var raised = (await _act.ChangeQuantity(order, burger, 5)).Data!;
+        var raisedResult = await _act.ChangeQuantity(order, burger, 5);
+        var raised = raisedResult.Data!;
 
         Assert.Equal([5, 1], order.Items.Select(l => l.Quantity));
         Assert.Equal([burger, fries], order.Items.Select(l => l.Id));
         Assert.Equal(Money.Usd(68.30m), raised.Total); // 12.99 × 5 + 3.35
 
-        var lowered = (await _act.ChangeQuantity(order, burger, 1)).Data!;
+        var loweredResult = await _act.ChangeQuantity(order, burger, 1);
+        var lowered = loweredResult.Data!;
 
         Assert.Equal(1, order.Items[0].Quantity);
         Assert.Equal(Money.Usd(16.34m), lowered.Total);
@@ -32,7 +34,8 @@ public class ChangeOrderMenuItemQuantityHandlerTests
         var order = _act.NewOrder();
         var burger = await _act.AddPricedItem(order, 12.99m, 2);
 
-        var result = (await _act.ChangeQuantity(order, burger, 2)).Data!;
+        var changeQuantityResult = await _act.ChangeQuantity(order, burger, 2);
+        var result = changeQuantityResult.Data!;
 
         Assert.Equal(2, Assert.Single(order.Items).Quantity);
         Assert.Equal(Money.Usd(25.98m), result.Total);
@@ -57,11 +60,13 @@ public class ChangeOrderMenuItemQuantityHandlerTests
     {
         var order = _act.NewOrder();
         var tea = await _act.AddPricedItem(order, 0.35m, 4);
-        var discounted = (await _act.ApplyPercentDiscount(order, 15m)).Data!;
+        var discountedResult = await _act.ApplyPercentDiscount(order, 15m);
+        var discounted = discountedResult.Data!;
         await _act.SetTip(order, 10m);
         Assert.Equal(Money.Usd(0.21m), discounted.Discount); // 15% of 1.40
 
-        var totals = (await _act.ChangeQuantity(order, tea, 2)).Data!;
+        var totalsResult = await _act.ChangeQuantity(order, tea, 2);
+        var totals = totalsResult.Data!;
 
         Assert.Equal(Money.Usd(0.70m), totals.Subtotal);
         Assert.Equal(Money.Usd(0.11m), totals.Discount); // 15% of 0.70 = 0.105
@@ -76,7 +81,8 @@ public class ChangeOrderMenuItemQuantityHandlerTests
         var pho = await _act.AddPricedItem(order, 3.85m, 3);
         await _act.ApplyFixedDiscount(order, 7.70m);
 
-        var totals = (await _act.ChangeQuantity(order, pho, 2)).Data!;
+        var totalsResult = await _act.ChangeQuantity(order, pho, 2);
+        var totals = totalsResult.Data!;
 
         Assert.Equal(Money.Usd(7.70m), totals.Subtotal);
         Assert.Equal(Money.Usd(7.70m), totals.Discount);
@@ -105,7 +111,8 @@ public class ChangeOrderMenuItemQuantityHandlerTests
         var pho = await _act.AddPricedItem(order, 3.85m, 2);
         await _act.ApplyFixedDiscount(order, 7.70m);
 
-        var totals = (await _act.ChangeQuantity(order, pho, 3)).Data!;
+        var totalsResult = await _act.ChangeQuantity(order, pho, 3);
+        var totals = totalsResult.Data!;
 
         Assert.Equal(Money.Usd(3.85m), totals.Total); // 11.55 − 7.70
     }

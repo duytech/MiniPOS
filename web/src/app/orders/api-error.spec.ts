@@ -7,7 +7,8 @@ describe('api-error', () => {
   it('unwrap gives the data of a success', async () => {
     const response: ApiResponse<number> = { isSuccess: true, data: 5, error: null };
 
-    expect(await firstValueFrom(of(response).pipe(unwrap()))).toBe(5);
+    const data = await firstValueFrom(of(response).pipe(unwrap()));
+    expect(data).toBe(5);
   });
 
   it('unwrap throws an ApiError with the code and message of a failure', async () => {

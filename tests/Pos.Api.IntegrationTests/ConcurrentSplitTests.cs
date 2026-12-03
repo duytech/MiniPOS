@@ -38,7 +38,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
         {
             var parts = grouping.Select(part => part.Select(i => l[i])).ToArray();
             using var response = await _client.SaveSplitAsync(orderId, ApiClient.SplitBody(parts));
-            return (await response.OutcomeAsync(), Describe(parts));
+            var outcome = await response.OutcomeAsync();
+            return (outcome, Describe(parts));
         };
 
         var saveRequests = groupings.Select(SaveRequest);
@@ -46,7 +47,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
 
         var accepted = AssertOnly(results, null, ErrorCode.ConcurrentChange, ErrorCode.DataConflict);
         Assert.Single(accepted);
-        Assert.Contains(await StoredSplitAsync(orderId), accepted);
+        var storedSplit = await StoredSplitAsync(orderId);
+        Assert.Contains(storedSplit, accepted);
     }
 
     /// <summary>
@@ -73,12 +75,14 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
             async () =>
             {
                 using var response = await _client.AddItemAsync(orderId, menuItemId, 1);
-                return (await response.OutcomeAsync(), "add");
+                var outcome = await response.OutcomeAsync();
+                return (outcome, "add");
             },
             async () =>
             {
                 using var response = await _client.SaveSplitAsync(orderId, bodies[i % 2]);
-                return (await response.OutcomeAsync(), "put");
+                var outcome = await response.OutcomeAsync();
+                return (outcome, "put");
             },
         });
         var results = await OrderRace.RunAsync(factory.ConnectionString, orderId, requests);
@@ -111,7 +115,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
     {
         var (orderId, l) = await OrderWithLinesAsync(3);
         var firstSplit = ApiClient.SplitBody([l[0]], [l[1], l[2]]);
-        await (await _client.SaveSplitAsync(orderId, firstSplit)).AssertSuccessAsync();
+        var saveSplitResponse = await _client.SaveSplitAsync(orderId, firstSplit);
+        await saveSplitResponse.AssertSuccessAsync();
         IEnumerable<Guid>[] putParts = [[l[2]], [l[0], l[1]]];
 
         var requests = Enumerable.Range(0, ConcurrentRequests / 2).SelectMany(_ => new Func<Task<(ErrorCode?, string)>>[]
@@ -119,12 +124,14 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
             async () =>
             {
                 using var response = await _client.RemoveSplitAsync(orderId);
-                return (await response.OutcomeAsync(), "delete");
+                var outcome = await response.OutcomeAsync();
+                return (outcome, "delete");
             },
             async () =>
             {
                 using var response = await _client.SaveSplitAsync(orderId, ApiClient.SplitBody(putParts));
-                return (await response.OutcomeAsync(), "put");
+                var outcome = await response.OutcomeAsync();
+                return (outcome, "put");
             },
         });
         var results = await OrderRace.RunAsync(factory.ConnectionString, orderId, requests);
@@ -158,7 +165,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
             var menuItemId = await _client.CreateMenuItemAsync($"Side {i}", 1.25m);
             var response = await _client.AddItemAsync(orderId, menuItemId, 1);
             await response.AssertSuccessAsync();
-            itemIds.Add((await response.ReadDataAsync()).GetProperty("items").EnumerateArray()
+            var order = await response.ReadDataAsync();
+            itemIds.Add(order.GetProperty("items").EnumerateArray()
                 .Single(item => item.GetProperty("menuItemId").GetGuid() == menuItemId).GetProperty("id").GetGuid());
         }
 

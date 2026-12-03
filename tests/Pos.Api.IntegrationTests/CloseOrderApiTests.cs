@@ -39,7 +39,8 @@ public class CloseOrderApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     [Fact]
     public async Task A_new_order_is_neither_paid_nor_cancelled()
     {
-        var order = await _client.GetOrderAsync(await _client.CreateOrderAsync());
+        var orderId = await _client.CreateOrderAsync();
+        var order = await _client.GetOrderAsync(orderId);
 
         Assert.Equal(JsonValueKind.Null, order.GetProperty("paidAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, order.GetProperty("cancelledAt").ValueKind);
@@ -65,16 +66,19 @@ public class CloseOrderApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     public async Task Paying_keeps_the_totals_and_midpoint_rounds_away_from_zero()
     {
         var orderId = await OrderWithSubtotalAsync(0.70m);
-        await (await _client.ApplyDiscountAsync(orderId, new { rate = 15 })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { rate = 15 });
+        await applyDiscountResponse.AssertSuccessAsync();
 
-        var order = await (await _client.PayOrderAsync(orderId)).ReadDataAsync();
+        var payOrderResponse = await _client.PayOrderAsync(orderId);
+        var order = await payOrderResponse.ReadDataAsync();
 
         Assert.Equal("Paid", order.GetProperty("status").GetString());
         Assert.Equal("0.70", order.Money("subtotal"));
         Assert.Equal("0.11", order.Money("discount")); // 15% of 0.70 = 0.105
         Assert.Equal("0.05", order.Money("tax")); // 8.875% of 0.59 = 0.0523625
         Assert.Equal("0.64", order.Money("total"));
-        Assert.Equal("0.64", (await _client.GetOrderAsync(orderId)).Money("total"));
+        var storedOrder = await _client.GetOrderAsync(orderId);
+        Assert.Equal("0.64", storedOrder.Money("total"));
         await AssertListTotalEqualsGetTotalAsync(orderId);
     }
 
@@ -82,11 +86,14 @@ public class CloseOrderApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     public async Task Paying_by_card_returns_the_same_money_as_before_paying()
     {
         var orderId = await OrderWithSubtotalAsync(10.00m);
-        await (await _client.SetPaymentMethodAsync(orderId, "Card")).AssertSuccessAsync();
-        await (await _client.SetTipAsync(orderId, 18m)).AssertSuccessAsync();
+        var setPaymentMethodResponse = await _client.SetPaymentMethodAsync(orderId, "Card");
+        await setPaymentMethodResponse.AssertSuccessAsync();
+        var setTipResponse = await _client.SetTipAsync(orderId, 18m);
+        await setTipResponse.AssertSuccessAsync();
         var before = await _client.GetOrderAsync(orderId);
 
-        var paid = await (await _client.PayOrderAsync(orderId)).ReadDataAsync();
+        var payOrderResponse = await _client.PayOrderAsync(orderId);
+        var paid = await payOrderResponse.ReadDataAsync();
 
         Assert.Equal("Card", paid.GetProperty("paymentMethod").GetString());
         foreach (var amount in new[] { "subtotal", "discount", "surcharge", "tax", "tip", "total" })
@@ -127,7 +134,8 @@ public class CloseOrderApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     public async Task Closing_a_closed_order_is_rejected_and_leaves_it_unchanged(string first, string second)
     {
         var orderId = await OrderWithSubtotalAsync(10.00m);
-        await (await CloseAsync(first, orderId)).AssertSuccessAsync();
+        var closeResponse = await CloseAsync(first, orderId);
+        await closeResponse.AssertSuccessAsync();
         var before = await _client.GetOrderAsync(orderId);
 
         var response = await CloseAsync(second, orderId);
@@ -148,7 +156,8 @@ public class CloseOrderApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     {
         var menuItem = await _client.CreateMenuItemAsync("Pho", price);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, menuItem, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, menuItem, 1);
+        await addItemResponse.AssertSuccessAsync();
         return orderId;
     }
 
@@ -156,7 +165,8 @@ public class CloseOrderApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     {
         var order = await _client.GetOrderAsync(orderId);
         var number = order.GetProperty("number").GetInt32();
-        var list = await (await _client.GetAsync($"/api/orders?search={number}&status=Paid&pageSize=100")).ReadDataAsync();
+        var getResponse = await _client.GetAsync($"/api/orders?search={number}&status=Paid&pageSize=100");
+        var list = await getResponse.ReadDataAsync();
         var listed = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == orderId);
         Assert.Equal(order.Money("total"), listed.Money("total"));
     }

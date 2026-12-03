@@ -37,7 +37,8 @@ internal static class OrderRace
         await using (var lockOrder = new NpgsqlCommand(LockOrderSql, gate, lockTransaction))
         {
             lockOrder.Parameters.AddWithValue("o", orderId);
-            Assert.Equal(1, await lockOrder.ExecuteScalarAsync());
+            var lockResult = await lockOrder.ExecuteScalarAsync();
+            Assert.Equal(1, lockResult);
         }
 
         var running = requests.Select(send => Task.Run(send)).ToList();

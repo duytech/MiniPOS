@@ -31,15 +31,19 @@ public class EnvelopeContractTests(PosApiFactory factory) : IClassFixture<PosApi
         var pho = await _client.CreateMenuItemAsync("Pho", 7.70m);
         var tea = await _client.CreateMenuItemAsync("Tea", 2.00m);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, pho, 1)).AssertSuccessAsync();
-        var order = await (await _client.AddItemAsync(orderId, tea, 1)).ReadDataAsync();
+        var addPhoResponse = await _client.AddItemAsync(orderId, pho, 1);
+        await addPhoResponse.AssertSuccessAsync();
+        var addTeaResponse = await _client.AddItemAsync(orderId, tea, 1);
+        var order = await addTeaResponse.ReadDataAsync();
         var itemIds = order.GetProperty("items").EnumerateArray().Select(l => l.GetProperty("id").GetGuid()).ToArray();
         var split = ApiClient.SplitBody([itemIds[0]], [itemIds[1]]);
-        await (await _client.SaveSplitAsync(orderId, split)).AssertSuccessAsync();
+        var saveSplitResponse = await _client.SaveSplitAsync(orderId, split);
+        await saveSplitResponse.AssertSuccessAsync();
 
         var response = await _client.RemoveSplitAsync(orderId);
 
-        Assert.True((await response.ReadDataAsync()).GetBoolean());
+        var removed = await response.ReadDataAsync();
+        Assert.True(removed.GetBoolean());
     }
 
     [Fact]

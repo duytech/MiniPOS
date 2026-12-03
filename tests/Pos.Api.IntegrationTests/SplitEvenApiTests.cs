@@ -93,14 +93,16 @@ public class SplitEvenApiTests(PosApiFactory factory) : IClassFixture<PosApiFact
     {
         var response = await _client.GetAsync($"/api/orders/{orderId}/split-even?parts={parts}");
         await response.AssertSuccessAsync();
-        return [.. (await response.ReadDataAsync()).EnumerateArray()];
+        var split = await response.ReadDataAsync();
+        return [.. split.EnumerateArray()];
     }
 
     private async Task<Guid> OrderWithSubtotalAsync(decimal price)
     {
         var menuItem = await _client.CreateMenuItemAsync("Pho", price);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, menuItem, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, menuItem, 1);
+        await addItemResponse.AssertSuccessAsync();
         return orderId;
     }
 

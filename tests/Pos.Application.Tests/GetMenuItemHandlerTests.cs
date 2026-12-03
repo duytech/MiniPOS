@@ -16,7 +16,8 @@ public class GetMenuItemHandlerTests
         var menuItem = OrderActions.Item("Pho", 7.70m);
         _menuItems.Add(menuItem);
 
-        var result = (await _handler.HandleAsync(new GetMenuItemQuery(menuItem.Id), CancellationToken.None)).Data!;
+        var handlerResult = await _handler.HandleAsync(new GetMenuItemQuery(menuItem.Id), CancellationToken.None);
+        var result = handlerResult.Data!;
 
         Assert.Equal(menuItem.Id, result.Id);
         Assert.Equal("Pho", result.Name);

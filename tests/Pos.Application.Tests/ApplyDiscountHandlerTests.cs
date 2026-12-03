@@ -34,11 +34,13 @@ public class ApplyDiscountHandlerTests
         var order = await OrderWith(10.00m);
         await _act.ApplyFixedDiscount(order, 2.00m);
 
-        var replaced = (await _act.ApplyPercentDiscount(order, 10m)).Data!;
+        var replacedResult = await _act.ApplyPercentDiscount(order, 10m);
+        var replaced = replacedResult.Data!;
         Assert.Equal(Money.Usd(1.00m), replaced.Discount);
         Assert.Null(order.DiscountAmount);
 
-        var removed = (await _act.RemoveDiscount(order)).Data!;
+        var removedResult = await _act.RemoveDiscount(order);
+        var removed = removedResult.Data!;
         Assert.Null(order.DiscountRate);
         Assert.Null(order.DiscountAmount);
         Assert.Equal(Money.Usd(10.00m), removed.Total);

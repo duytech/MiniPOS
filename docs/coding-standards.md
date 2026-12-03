@@ -77,9 +77,9 @@ Stay inline:
 - A one-line LINQ chain passed to a DTO constructor or factory: `order.Items.Select(OrderMenuItemDto.From).ToList()`.
 - In a test assertion (`Assert.*`, `expect(...)`): one one-line call passed straight in, when none of its own arguments
   is a long call: `Assert.Equal(Money.Usd(10.03m), OrderPricing.CalculateSubtotalWithQuantity(order, burger, 0))`,
-  `Assert.Equal(Usd(33.34m, 33.33m, 33.33m), parts.Select(p => p.Total))`,
-  `Assert.True(await StoredAsync<bool>(orderId, "paid_at IS NOT NULL"))`. Not inline:
+  `Assert.Equal(Usd(33.34m, 33.33m, 33.33m), parts.Select(p => p.Total))`. Not inline:
   `Assert.Equal(code, OrderSplitting.Split(order, [Part(a, b), Part(c)]).Error!.Code)`, since `Part(a, b)` is long.
+  An awaited call is never passed straight in: it follows rule 8.
 - RxJS operators inside `pipe(...)`; the pipeline itself, when passed on (e.g. to `toSignal`), is a long call.
 
 | Do | Don't |
@@ -100,7 +100,7 @@ Stay inline: one-line expression lambdas, such as `items.Select(i => i.Id)` or `
 
 | Do | Don't |
 |----|-------|
-| `Func<Task<(ErrorCode?, string)>> TipRequest(int rate) => async () =>`<br>`{`<br>`    using var response = await _client.SetTipAsync(orderId, rate);`<br>`    return (await response.OutcomeAsync(), …);`<br>`};`<br>`var tipRequests = Enumerable.Range(1, n).Select(TipRequest);` | `var tipRequests = Enumerable.Range(1, n)`<br>`    .Select(rate => (Func<Task<(ErrorCode?, string)>>)(async () =>`<br>`    {`<br>`        using var response = await _client.SetTipAsync(orderId, rate);`<br>`        return (await response.OutcomeAsync(), …);`<br>`    }));` |
+| `Func<Task<(ErrorCode?, string)>> TipRequest(int rate) => async () =>`<br>`{`<br>`    using var response = await _client.SetTipAsync(orderId, rate);`<br>`    var outcome = await response.OutcomeAsync();`<br>`    return (outcome, …);`<br>`};`<br>`var tipRequests = Enumerable.Range(1, n).Select(TipRequest);` | `var tipRequests = Enumerable.Range(1, n)`<br>`    .Select(rate => (Func<Task<(ErrorCode?, string)>>)(async () =>`<br>`    {`<br>`        using var response = await _client.SetTipAsync(orderId, rate);`<br>`        return (await response.OutcomeAsync(), …);`<br>`    }));` |
 
 ## 7. Name a string when it is SQL
 
@@ -113,3 +113,21 @@ Stay inline: a column name or an SQL expression that is not a query, such as `"s
 | Do | Don't |
 |----|-------|
 | `private const string TotalQuantitySql =`<br>`    "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)";`<br>`var storedQuantity = await StoredAsync<int>(orderId, TotalQuantitySql);` | `var storedQuantity = await StoredAsync<int>(`<br>`    orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)");` |
+
+## 8. Put an awaited result in a variable before using it
+
+The result of `await` is not passed as an argument to a method, function or constructor, and is not the target of a
+member access or call: `(await x).Data`, `(await x).AssertSuccessAsync()`. Put it in a variable named for what it
+holds, then use the variable. Test assertions (`Assert.*`, `expect(...)`) are no exception. An `await` inside string
+interpolation, or inside a tuple, object or array literal, counts too: `return (await response.OutcomeAsync(), rate);`
+names the outcome first.
+
+Stay inline: `await x;` as a statement, `var y = await x;` and `using var y = await x;`, `return await x;`,
+`return (await x) as T;` (a cast is not a member access), a switch-expression or `?:` arm (`"Paid" => await ...`), and
+`if (await IsReadyAsync())`. The body of a lambda follows this rule on its own.
+
+| Do | Don't |
+|----|-------|
+| `var tipResponse = await _client.SetTipAsync(orderId, 18m);`<br>`await tipResponse.AssertSuccessAsync();` | `await (await _client.SetTipAsync(orderId, 18m)).AssertSuccessAsync();` |
+| `var isPaid = await StoredAsync<bool>(orderId, "paid_at IS NOT NULL");`<br>`Assert.True(isPaid);` | `Assert.True(await StoredAsync<bool>(orderId, "paid_at IS NOT NULL"));` |
+| `const partCount = await selectedLabel(partCountSelect);`<br>`expect(partCount).toBe('2');` | `expect(await selectedLabel(partCountSelect)).toBe('2');` |

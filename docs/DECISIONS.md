@@ -497,3 +497,13 @@ Important design decisions: what, why, when. Newest first.
   query (`"status"`, `"paid_at IS NOT NULL"`) stays inline. Existing code in `tests/` now follows it.
 - **Why:** the owner's choice: a query in an argument list hides what the call reads; a name says what the query
   returns, and a query used twice is written once.
+
+## 2026-12-03: Coding standards rule 8: put an awaited result in a variable (#190)
+- **What:** the result of `await` is not passed as an argument, not used as the target of a member access or call
+  (`(await x).AssertSuccessAsync()`), and not put inside string interpolation or a tuple, object or array literal; it
+  goes into a variable named for what it holds first. Test assertions are no exception, so the
+  `Assert.True(await StoredAsync<bool>(...))` example left rule 5 and the rule 6 example names the outcome. Stay inline:
+  `await x;`, `var y = await x;`, `return await x;`, a cast `(await x) as T`, a switch or `?:` arm, an `if` condition.
+  Existing code in `tests/` and `web/` now follows it (`src/` had none).
+- **Why:** the owner's choice: an `await` inside another expression hides an async step and the order the work runs in;
+  a named result reads as one step per line.

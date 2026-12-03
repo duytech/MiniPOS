@@ -24,7 +24,8 @@ public class ListOrdersHandlerTests
         _orders.Add(order);
         var query = new ListOrdersQuery(null, null, 1, 20);
 
-        var result = (await _handler.HandleAsync(query, CancellationToken.None)).Data!;
+        var handlerResult = await _handler.HandleAsync(query, CancellationToken.None);
+        var result = handlerResult.Data!;
 
         var summary = Assert.Single(result.Items);
         Assert.Equal(Money.Usd(26.55m), summary.Total);
@@ -39,7 +40,8 @@ public class ListOrdersHandlerTests
     {
         var query = new ListOrdersQuery("  #12 ", OrderStatus.Paid, 3, 10);
 
-        var result = (await _handler.HandleAsync(query, CancellationToken.None)).Data!;
+        var handlerResult = await _handler.HandleAsync(query, CancellationToken.None);
+        var result = handlerResult.Data!;
 
         Assert.Equal((OrderStatus.Paid, new OrderSearch("#12", 12), 3, 10), _orders.LastList);
         Assert.Equal(3, result.Page);

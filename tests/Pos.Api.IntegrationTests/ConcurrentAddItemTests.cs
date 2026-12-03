@@ -23,13 +23,15 @@ public class ConcurrentAddItemTests(PosApiFactory factory) : IClassFixture<PosAp
     {
         var cappuccino = await _client.CreateMenuItemAsync("Cappuccino", 4.50m);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, cappuccino, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, cappuccino, 1);
+        await addItemResponse.AssertSuccessAsync();
 
         var statuses = await AddItemConcurrentlyAsync(orderId, cappuccino);
 
         AssertNoServerErrorsAndOnlyConflicts(statuses);
         var accepted = statuses.Count(s => s is null);
-        Assert.Equal(1 + accepted, await StoredQuantityAsync(orderId, cappuccino));
+        var storedCappuccinoQuantity = await StoredQuantityAsync(orderId, cappuccino);
+        Assert.Equal(1 + accepted, storedCappuccinoQuantity);
     }
 
     [Fact]
@@ -43,7 +45,8 @@ public class ConcurrentAddItemTests(PosApiFactory factory) : IClassFixture<PosAp
         AssertNoServerErrorsAndOnlyConflicts(statuses);
         var accepted = statuses.Count(s => s is null);
         Assert.True(accepted >= 1, "At least one of the concurrent adds must succeed.");
-        Assert.Equal(accepted, await StoredQuantityAsync(orderId, espresso));
+        var storedEspressoQuantity = await StoredQuantityAsync(orderId, espresso);
+        Assert.Equal(accepted, storedEspressoQuantity);
     }
 
     private static void AssertNoServerErrorsAndOnlyConflicts(IReadOnlyList<ErrorCode?> statuses)

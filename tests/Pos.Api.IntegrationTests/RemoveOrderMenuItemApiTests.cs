@@ -20,7 +20,8 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
         Assert.Equal("10.00", order.Money("subtotal"));
         Assert.Equal("0.89", order.Money("tax")); // 8.875% of 10.00 = 0.8875
         Assert.Equal("10.89", order.Money("total"));
-        Assert.Equal("10.89", (await _client.GetOrderAsync(orderId)).Money("total"));
+        var storedOrder = await _client.GetOrderAsync(orderId);
+        Assert.Equal("10.89", storedOrder.Money("total"));
         await AssertListTotalEqualsGetTotalAsync(orderId);
     }
 
@@ -28,9 +29,11 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
     public async Task Percent_discount_follows_the_new_subtotal_and_midpoint_rounds_away_from_zero()
     {
         var (orderId, _, teaItem) = await OrderWithPhoAndTeaAsync(0.70m, 2.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { rate = 15 })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { rate = 15 });
+        await applyDiscountResponse.AssertSuccessAsync();
 
-        var order = await (await _client.RemoveItemAsync(orderId, teaItem)).ReadDataAsync();
+        var removeItemResponse = await _client.RemoveItemAsync(orderId, teaItem);
+        var order = await removeItemResponse.ReadDataAsync();
 
         Assert.Equal("0.70", order.Money("subtotal"));
         Assert.Equal("0.11", order.Money("discount")); // 15% of 0.70 = 0.105
@@ -43,7 +46,8 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
     public async Task Fixed_discount_more_than_the_new_subtotal_is_rejected_and_leaves_the_order_unchanged()
     {
         var (orderId, _, teaItem) = await OrderWithPhoAndTeaAsync(7.70m, 2.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { amount = 7.71m })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { amount = 7.71m });
+        await applyDiscountResponse.AssertSuccessAsync();
 
         var response = await _client.RemoveItemAsync(orderId, teaItem);
 
@@ -57,7 +61,8 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
     public async Task Fixed_discount_equal_to_the_new_subtotal_allows_the_removal()
     {
         var (orderId, _, teaItem) = await OrderWithPhoAndTeaAsync(7.70m, 2.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { amount = 7.70m })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { amount = 7.70m });
+        await applyDiscountResponse.AssertSuccessAsync();
 
         var response = await _client.RemoveItemAsync(orderId, teaItem);
 
@@ -71,7 +76,8 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
     public async Task Removing_the_last_item_leaves_the_order_open_and_empty()
     {
         var (orderId, phoItem, teaItem) = await OrderWithPhoAndTeaAsync(10.00m, 2.00m);
-        await (await _client.RemoveItemAsync(orderId, teaItem)).AssertSuccessAsync();
+        var removeItemResponse = await _client.RemoveItemAsync(orderId, teaItem);
+        await removeItemResponse.AssertSuccessAsync();
 
         var response = await _client.RemoveItemAsync(orderId, phoItem);
 
@@ -96,10 +102,13 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
     public async Task Removing_an_unknown_or_already_removed_item_is_not_found()
     {
         var (orderId, _, teaItem) = await OrderWithPhoAndTeaAsync(10.00m, 2.00m);
-        await (await _client.RemoveItemAsync(orderId, teaItem)).AssertSuccessAsync();
+        var removeItemResponse = await _client.RemoveItemAsync(orderId, teaItem);
+        await removeItemResponse.AssertSuccessAsync();
 
-        await (await _client.RemoveItemAsync(orderId, teaItem)).AssertErrorAsync(ErrorCode.OrderItemNotFound);
-        await (await _client.RemoveItemAsync(orderId, Guid.NewGuid())).AssertErrorAsync(ErrorCode.OrderItemNotFound);
+        var removeAgainResponse = await _client.RemoveItemAsync(orderId, teaItem);
+        await removeAgainResponse.AssertErrorAsync(ErrorCode.OrderItemNotFound);
+        var unknownItemResponse = await _client.RemoveItemAsync(orderId, Guid.NewGuid());
+        await unknownItemResponse.AssertErrorAsync(ErrorCode.OrderItemNotFound);
     }
 
     [Fact]
@@ -111,8 +120,10 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
         var response = await _client.RemoveItemAsync(orderId, otherTeaItem);
 
         await response.AssertErrorAsync(ErrorCode.OrderItemNotFound);
-        Assert.Equal(2, (await _client.GetOrderAsync(orderId)).GetProperty("items").GetArrayLength());
-        Assert.Equal(2, (await _client.GetOrderAsync(otherOrderId)).GetProperty("items").GetArrayLength());
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal(2, order.GetProperty("items").GetArrayLength());
+        var otherOrder = await _client.GetOrderAsync(otherOrderId);
+        Assert.Equal(2, otherOrder.GetProperty("items").GetArrayLength());
     }
 
     [Fact]
@@ -146,10 +157,12 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
         var phoItem = await _client.CreateMenuItemAsync("Pho", pho);
         var teaItem = await _client.CreateMenuItemAsync("Tea", tea);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, phoItem, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, phoItem, 1);
+        await addItemResponse.AssertSuccessAsync();
         var response = await _client.AddItemAsync(orderId, teaItem, 1);
         await response.AssertSuccessAsync();
-        var items = (await response.ReadDataAsync()).GetProperty("items").EnumerateArray().ToList();
+        var order = await response.ReadDataAsync();
+        var items = order.GetProperty("items").EnumerateArray().ToList();
         Guid ItemOf(Guid menuItemId) =>
             items.Single(l => l.GetProperty("menuItemId").GetGuid() == menuItemId).GetProperty("id").GetGuid();
         return (orderId, ItemOf(phoItem), ItemOf(teaItem));
@@ -159,7 +172,8 @@ public class RemoveOrderMenuItemApiTests(PosApiFactory factory) : IClassFixture<
     {
         var order = await _client.GetOrderAsync(orderId);
         var number = order.GetProperty("number").GetInt32();
-        var list = await (await _client.GetAsync($"/api/orders?search={number}&pageSize=100")).ReadDataAsync();
+        var getResponse = await _client.GetAsync($"/api/orders?search={number}&pageSize=100");
+        var list = await getResponse.ReadDataAsync();
         var listed = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == orderId);
         Assert.Equal(order.Money("total"), listed.Money("total"));
     }

@@ -21,7 +21,8 @@ public class AddOrderItemHandlerTests
 
         var pho = OrderActions.Item("Pho", 7.70m);
 
-        var result = (await _act.AddItem(order, pho, 2)).Data!;
+        var addItemResult = await _act.AddItem(order, pho, 2);
+        var result = addItemResult.Data!;
 
         var item = Assert.Single(result.Items);
         Assert.Equal("Pho", item.Name);
@@ -78,7 +79,8 @@ public class AddOrderItemHandlerTests
         var order = _act.NewOrder();
 
         await _act.AddItem(order, Burger, 1, "no onions");
-        var result = (await _act.AddItem(order, Burger, 2, "no onions")).Data!;
+        var addItemResult = await _act.AddItem(order, Burger, 2, "no onions");
+        var result = addItemResult.Data!;
 
         Assert.Equal(3, Assert.Single(order.Items).Quantity);
         Assert.Equal(Money.Usd(38.97m), result.Total);
@@ -128,7 +130,8 @@ public class AddOrderItemHandlerTests
         await _act.AddItem(order, pho, 1);
 
         pho.Price = Money.Usd(8.00m);
-        var result = (await _act.AddItem(order, pho, 1)).Data!;
+        var addItemResult = await _act.AddItem(order, pho, 1);
+        var result = addItemResult.Data!;
 
         Assert.Equal([Money.Usd(7.70m), Money.Usd(8.00m)], result.Items.Select(l => l.UnitPrice));
         Assert.Equal(Money.Usd(15.70m), result.Total);
