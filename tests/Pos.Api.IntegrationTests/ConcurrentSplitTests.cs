@@ -15,6 +15,13 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
 {
     private const int ConcurrentRequests = 8;
 
+    /// <summary>The stored split in the same form as <see cref="Describe"/>; empty when there is none.</summary>
+    private const string SplitSql =
+        "(SELECT COALESCE(string_agg(p.items, '|' ORDER BY p.position), '') FROM (" +
+        "SELECT sp.position, (SELECT string_agg(spl.order_menu_item_id::text, ',' ORDER BY spl.order_menu_item_id::text COLLATE \"C\") " +
+        "FROM order_split_part_menu_items spl WHERE spl.part_id = sp.id) AS items " +
+        "FROM order_split_parts sp WHERE sp.order_id = o.id) p)";
+
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
@@ -78,16 +85,18 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
 
         Assert.Single(AssertOnly(results, null, ErrorCode.ConcurrentChange, ErrorCode.DataConflict));
         var acceptedAdds = results.Count(r => r is (null, "add"));
-        var storedItemCount = await StoredAsync<int>(
-            orderId, "(SELECT COUNT(*)::int FROM order_menu_items WHERE order_id = o.id)");
+        const string itemCountSql = "(SELECT COUNT(*)::int FROM order_menu_items WHERE order_id = o.id)";
+        var storedItemCount = await StoredAsync<int>(orderId, itemCountSql);
         Assert.Equal(4 + acceptedAdds, storedItemCount);
-        var storedSplitItems = await StoredAsync<string>(orderId,
+        const string splitItemIdsSql =
             "(SELECT COALESCE(string_agg(spl.order_menu_item_id::text, ',' ORDER BY spl.order_menu_item_id::text COLLATE \"C\"), '') " +
-            "FROM order_split_parts sp JOIN order_split_part_menu_items spl ON spl.part_id = sp.id WHERE sp.order_id = o.id)");
+            "FROM order_split_parts sp JOIN order_split_part_menu_items spl ON spl.part_id = sp.id WHERE sp.order_id = o.id)";
+        var storedSplitItems = await StoredAsync<string>(orderId, splitItemIdsSql);
         if (storedSplitItems.Length > 0)
         {
-            var storedOrderItems = await StoredAsync<string>(orderId,
-                "(SELECT string_agg(id::text, ',' ORDER BY id::text COLLATE \"C\") FROM order_menu_items WHERE order_id = o.id)");
+            const string orderItemIdsSql =
+                "(SELECT string_agg(id::text, ',' ORDER BY id::text COLLATE \"C\") FROM order_menu_items WHERE order_id = o.id)";
+            var storedOrderItems = await StoredAsync<string>(orderId, orderItemIdsSql);
             Assert.Equal(storedOrderItems, storedSplitItems);
         }
     }
@@ -138,11 +147,7 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
         string.Join("|", parts.Select(part => string.Join(",", part.Select(id => id.ToString()).Order(StringComparer.Ordinal))));
 
     /// <summary>The stored split in the same form as <see cref="Describe"/>; empty when there is none.</summary>
-    private Task<string> StoredSplitAsync(Guid orderId) => StoredAsync<string>(orderId,
-        "(SELECT COALESCE(string_agg(p.items, '|' ORDER BY p.position), '') FROM (" +
-        "SELECT sp.position, (SELECT string_agg(spl.order_menu_item_id::text, ',' ORDER BY spl.order_menu_item_id::text COLLATE \"C\") " +
-        "FROM order_split_part_menu_items spl WHERE spl.part_id = sp.id) AS items " +
-        "FROM order_split_parts sp WHERE sp.order_id = o.id) p)");
+    private Task<string> StoredSplitAsync(Guid orderId) => StoredAsync<string>(orderId, SplitSql);
 
     private async Task<(Guid OrderId, Guid[] ItemIds)> OrderWithLinesAsync(int count)
     {
@@ -188,7 +193,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
 
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand($"SELECT {expression} FROM orders o WHERE o.id = @o", conn);
+        var orderValueSql = $"SELECT {expression} FROM orders o WHERE o.id = @o";
+        await using var cmd = new NpgsqlCommand(orderValueSql, conn);
         cmd.Parameters.AddWithValue("o", orderId);
         var value = await cmd.ExecuteScalarAsync();
         return value is DBNull ? default! : (T)value!;

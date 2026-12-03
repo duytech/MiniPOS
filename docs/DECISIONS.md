@@ -489,3 +489,11 @@ Important design decisions: what, why, when. Newest first.
 - **Why:** the owner's choice: a call that takes several arguments inside another call's argument list is hard to read,
   and a fixed count is a check every reader applies the same way. Assertions keep one call inline because the expected
   and actual values read side by side; splitting them doubles the test without making it clearer.
+
+## 2026-12-03: Coding standards rule 7: name a string when it is SQL (#188)
+- **What:** SQL text (a query or a subquery) is not passed straight to a method, function or constructor: it goes in a
+  constant or variable named for what the query returns, ending in `Sql` (as `OrderRace.BlockedSessionsSql` already
+  did). Fixed text is a `const`, interpolated text a local variable. A column name or an SQL expression that is not a
+  query (`"status"`, `"paid_at IS NOT NULL"`) stays inline. Existing code in `tests/` now follows it.
+- **Why:** the owner's choice: a query in an argument list hides what the call reads; a name says what the query
+  returns, and a query used twice is written once.

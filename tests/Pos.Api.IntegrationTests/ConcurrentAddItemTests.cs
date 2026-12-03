@@ -84,8 +84,9 @@ public class ConcurrentAddItemTests(PosApiFactory factory) : IClassFixture<PosAp
 
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand(
-            "SELECT COALESCE(SUM(quantity), 0)::int FROM order_menu_items WHERE order_id = @o AND menu_item_id = @m", conn);
+        const string menuItemQuantitySql =
+            "SELECT COALESCE(SUM(quantity), 0)::int FROM order_menu_items WHERE order_id = @o AND menu_item_id = @m";
+        await using var cmd = new NpgsqlCommand(menuItemQuantitySql, conn);
         cmd.Parameters.AddWithValue("o", orderId);
         cmd.Parameters.AddWithValue("m", menuItemId);
         return (int)(await cmd.ExecuteScalarAsync())!;

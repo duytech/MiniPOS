@@ -16,6 +16,15 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
 {
     private const int ConcurrentRequests = 10;
 
+    private const string TotalQuantitySql = "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)";
+
+    private const string ItemQuantitiesSql =
+        "(SELECT COALESCE(string_agg(id::text || ':' || quantity, ',' ORDER BY id::text COLLATE \"C\"), '') " +
+        "FROM order_menu_items WHERE order_id = o.id)";
+
+    private const string ItemIdsSql =
+        "(SELECT COALESCE(string_agg(id::text, ',' ORDER BY id::text COLLATE \"C\"), '') FROM order_menu_items WHERE order_id = o.id)";
+
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
@@ -89,8 +98,7 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlyOkOrConflict(results);
-        var storedQuantity = await StoredAsync<int>(
-            orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)");
+        var storedQuantity = await StoredAsync<int>(orderId, TotalQuantitySql);
         Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         if (accepted.Contains(change))
         {
@@ -145,8 +153,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlyOkOrConflict(results);
-        var storedQuantity = await StoredAsync<int>(
-            orderId, $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')");
+        var menuItemQuantitySql =
+            $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')";
+        var storedQuantity = await StoredAsync<int>(orderId, menuItemQuantitySql);
         Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         var storedItemIds = (await StoredItemIdsAsync(orderId)).Split(',');
         var expectedRemaining = removableItemIds.Select(id => id.ToString()).Except(accepted);
@@ -165,8 +174,8 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var (orderId, _) = await OrderWithOneItemAsync();
         var teaId = await _client.CreateMenuItemAsync("Tea", 2.00m);
         await (await _client.AddItemAsync(orderId, teaId, 1)).AssertSuccessAsync();
-        var storedPhoItemId = await StoredAsync<string>(
-            orderId, "(SELECT id::text FROM order_menu_items WHERE order_id = o.id AND unit_price = 9.50)");
+        const string phoItemIdSql = "(SELECT id::text FROM order_menu_items WHERE order_id = o.id AND unit_price = 9.50)";
+        var storedPhoItemId = await StoredAsync<string>(orderId, phoItemIdSql);
         var phoItemId = Guid.Parse(storedPhoItemId);
 
         var requests = Enumerable.Range(0, ConcurrentRequests).Select(_ => (Func<Task<(ErrorCode?, string)>>)(async () =>
@@ -232,8 +241,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlyOkOrConflict(results);
-        var storedQuantity = await StoredAsync<int>(
-            orderId, $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')");
+        var menuItemQuantitySql =
+            $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')";
+        var storedQuantity = await StoredAsync<int>(orderId, menuItemQuantitySql);
         Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         var expected = changedItemIds
             .Select(id => $"{id}:{(accepted.Contains(id.ToString()) ? 4 : 1)}")
@@ -252,8 +262,8 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
     {
         var (orderId, menuItemId) = await OrderWithOneItemAsync();
         await (await _client.AddItemAsync(orderId, menuItemId, 1)).AssertSuccessAsync();
-        var storedItemId = await StoredAsync<string>(
-            orderId, "(SELECT id::text FROM order_menu_items WHERE order_id = o.id)");
+        const string itemIdSql = "(SELECT id::text FROM order_menu_items WHERE order_id = o.id)";
+        var storedItemId = await StoredAsync<string>(orderId, itemIdSql);
         var itemId = Guid.Parse(storedItemId);
 
         var requests = Enumerable.Range(0, ConcurrentRequests).Select(_ => (Func<Task<(ErrorCode?, string)>>)(async () =>
@@ -352,16 +362,13 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlySuccessConflictOrOrderNotOpen(results);
-        var storedQuantity = await StoredAsync<int>(
-            orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)");
+        var storedQuantity = await StoredAsync<int>(orderId, TotalQuantitySql);
         Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         Assert.Equal(accepted.Contains("pay") ? "Paid" : "Open", await StoredAsync<string>(orderId, "status"));
         Assert.Equal(accepted.Contains("pay"), await StoredAsync<bool>(orderId, "paid_at IS NOT NULL"));
     }
 
-    private Task<string> StoredItemQuantitiesAsync(Guid orderId) => StoredAsync<string>(
-        orderId, "(SELECT COALESCE(string_agg(id::text || ':' || quantity, ',' ORDER BY id::text COLLATE \"C\"), '') " +
-                 "FROM order_menu_items WHERE order_id = o.id)");
+    private Task<string> StoredItemQuantitiesAsync(Guid orderId) => StoredAsync<string>(orderId, ItemQuantitiesSql);
 
     private async Task<List<Guid>> AddDistinctLinesAsync(Guid orderId, int count)
     {
@@ -378,8 +385,7 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         return itemIds;
     }
 
-    private Task<string> StoredItemIdsAsync(Guid orderId) => StoredAsync<string>(
-        orderId, "(SELECT COALESCE(string_agg(id::text, ',' ORDER BY id::text COLLATE \"C\"), '') FROM order_menu_items WHERE order_id = o.id)");
+    private Task<string> StoredItemIdsAsync(Guid orderId) => StoredAsync<string>(orderId, ItemIdsSql);
 
     private Task<HttpResponseMessage> SendChangeAsync(string change, Guid orderId) => change switch
     {
@@ -460,7 +466,8 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
 
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand($"SELECT {expression} FROM orders o WHERE o.id = @o", conn);
+        var orderValueSql = $"SELECT {expression} FROM orders o WHERE o.id = @o";
+        await using var cmd = new NpgsqlCommand(orderValueSql, conn);
         cmd.Parameters.AddWithValue("o", orderId);
         var value = await cmd.ExecuteScalarAsync();
         return value is DBNull ? default! : (T)value!;

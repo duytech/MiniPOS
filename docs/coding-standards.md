@@ -101,3 +101,15 @@ Stay inline: one-line expression lambdas, such as `items.Select(i => i.Id)` or `
 | Do | Don't |
 |----|-------|
 | `Func<Task<(ErrorCode?, string)>> TipRequest(int rate) => async () =>`<br>`{`<br>`    using var response = await _client.SetTipAsync(orderId, rate);`<br>`    return (await response.OutcomeAsync(), …);`<br>`};`<br>`var tipRequests = Enumerable.Range(1, n).Select(TipRequest);` | `var tipRequests = Enumerable.Range(1, n)`<br>`    .Select(rate => (Func<Task<(ErrorCode?, string)>>)(async () =>`<br>`    {`<br>`        using var response = await _client.SetTipAsync(orderId, rate);`<br>`        return (await response.OutcomeAsync(), …);`<br>`    }));` |
+
+## 7. Name a string when it is SQL
+
+SQL text (a query or a subquery) is not passed straight to a method, function or constructor. Put it in a constant or
+variable named for what the query returns, ending in `Sql`, then pass the name. Fixed text goes in a `const` (a class
+constant when more than one method uses it); text built with interpolation goes in a local variable.
+
+Stay inline: a column name or an SQL expression that is not a query, such as `"status"` or `"paid_at IS NOT NULL"`.
+
+| Do | Don't |
+|----|-------|
+| `private const string TotalQuantitySql =`<br>`    "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)";`<br>`var storedQuantity = await StoredAsync<int>(orderId, TotalQuantitySql);` | `var storedQuantity = await StoredAsync<int>(`<br>`    orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)");` |

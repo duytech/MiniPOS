@@ -15,6 +15,9 @@ internal static class OrderRace
 {
     private static readonly TimeSpan BlockTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>Locks the order row the way a write does, so every request's write queues behind the gate.</summary>
+    private const string LockOrderSql = "SELECT 1 FROM orders WHERE id = @o FOR NO KEY UPDATE";
+
     /// <summary>Sessions waiting, directly or through another waiting session, on the gate's lock.</summary>
     private const string BlockedSessionsSql = """
         WITH RECURSIVE blocked AS (
@@ -31,8 +34,7 @@ internal static class OrderRace
         await using var gate = new NpgsqlConnection(connectionString);
         await gate.OpenAsync();
         await using var lockTransaction = await gate.BeginTransactionAsync();
-        await using (var lockOrder = new NpgsqlCommand(
-            "SELECT 1 FROM orders WHERE id = @o FOR NO KEY UPDATE", gate, lockTransaction))
+        await using (var lockOrder = new NpgsqlCommand(LockOrderSql, gate, lockTransaction))
         {
             lockOrder.Parameters.AddWithValue("o", orderId);
             Assert.Equal(1, await lockOrder.ExecuteScalarAsync());
