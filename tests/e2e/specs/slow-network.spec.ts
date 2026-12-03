@@ -55,7 +55,8 @@ test.describe('slow network', () => {
     await expect(page.locator(RELOAD_INDICATOR), 'small loading indicator while reloading').toBeVisible();
     await expect(table, 'table stays while reloading').toBeVisible();
     await expect(ourRow, 'previous rows stay while reloading').toBeVisible();
-    expect(await table.locator('tbody tr').count(), 'previous row count while reloading').toBe(previousRows);
+    const rowCount = await table.locator('tbody tr').count();
+    expect(rowCount, 'previous row count while reloading').toBe(previousRows);
     await expect(page.locator(INITIAL_LOADING), 'no full spinner while reloading').toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('list-search-reloading.png') });
 

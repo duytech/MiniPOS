@@ -69,7 +69,8 @@ public class OrdersListApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     public async Task Search_matches_the_order_number(string format)
     {
         var orderId = await _client.CreateOrderAsync();
-        var number = (await _client.GetOrderAsync(orderId)).GetProperty("number").GetInt32();
+        var order = await _client.GetOrderAsync(orderId);
+        var number = order.GetProperty("number").GetInt32();
 
         var list = await ListAsync($"search={Uri.EscapeDataString(string.Format(CultureInfo.InvariantCulture, format, number))}&pageSize=100");
 
@@ -156,7 +157,8 @@ public class OrdersListApiTests(PosApiFactory factory) : IClassFixture<PosApiFac
     {
         var menuItem = await _client.CreateMenuItemAsync(itemName, 5.00m);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, menuItem, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, menuItem, 1);
+        await addItemResponse.AssertSuccessAsync();
         return orderId;
     }
 

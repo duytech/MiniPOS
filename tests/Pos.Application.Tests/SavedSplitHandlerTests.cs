@@ -49,16 +49,21 @@ public class SavedSplitHandlerTests
         return (order, l);
     }
 
-    private async Task<IEnumerable<IReadOnlyList<Guid>>> SavedItemIds(Order order) =>
-        (await _act.GetSplit(order)).Data!.Parts.Select(p => p.ItemIds);
+    private async Task<IEnumerable<IReadOnlyList<Guid>>> SavedItemIds(Order order)
+    {
+        var splitResult = await _act.GetSplit(order);
+        return splitResult.Data!.Parts.Select(p => p.ItemIds);
+    }
 
     [Fact]
     public async Task Saved_split_reads_back_with_exact_cents()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
 
-        var saved = (await _act.SaveSplit(order, Part(l[0]), Part(l[1]))).Data!;
-        var read = (await _act.GetSplit(order)).Data!;
+        var savedResult = await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        var saved = savedResult.Data!;
+        var readResult = await _act.GetSplit(order);
+        var read = readResult.Data!;
 
         // Order tax 8.875% of 100.00 = 8.875 → 8.88 (midpoint, away from zero).
         // Shares: 8.88 × 60/100 = 5.328 → 5.32, 8.88 × 40/100 = 3.552 → 3.55; leftover 0.01 to the 60.00 part.
@@ -82,7 +87,8 @@ public class SavedSplitHandlerTests
         await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
 
         var totals = OrderPricing.CalculateTotals(order);
-        var parts = (await _act.GetSplit(order)).Data!.Parts;
+        var partsResult = await _act.GetSplit(order);
+        var parts = partsResult.Data!.Parts;
 
         // Order: subtotal 10.00, discount 1.50, surcharge 3% of 8.50 = 0.255 → 0.26, tax 8.875% of 8.76 = 0.77745 → 0.78,
         // tip 18% of 8.50 = 1.53, total 11.07.
@@ -101,7 +107,8 @@ public class SavedSplitHandlerTests
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
 
-        var parts = (await _act.PreviewSplit(order, Part(l[0]), Part(l[1]))).Data!.Parts;
+        var partsResult = await _act.PreviewSplit(order, Part(l[0]), Part(l[1]));
+        var parts = partsResult.Data!.Parts;
 
         Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], parts.Select(p => p.Total));
         Assert.Empty(order.SavedSplitParts);
@@ -112,8 +119,11 @@ public class SavedSplitHandlerTests
     {
         var (order, _) = await OrderWithItems(60.00m, 40.00m);
 
-        Assert.Equal(ErrorCode.SplitNotFound, (await _act.GetSplit(order)).Error!.Code);
-        Assert.Equal(ErrorCode.SplitNotFound, (await _act.RemoveSplit(order)).Error!.Code);
+        var getResult = await _act.GetSplit(order);
+        var removeResult = await _act.RemoveSplit(order);
+
+        Assert.Equal(ErrorCode.SplitNotFound, getResult.Error!.Code);
+        Assert.Equal(ErrorCode.SplitNotFound, removeResult.Error!.Code);
     }
 
     [Fact]
@@ -125,7 +135,8 @@ public class SavedSplitHandlerTests
 
         await _act.SaveSplit(order, Part(l[2]), Part(l[0]), Part(l[1]));
 
-        var parts = (await _act.GetSplit(order)).Data!.Parts;
+        var partsResult = await _act.GetSplit(order);
+        var parts = partsResult.Data!.Parts;
         Assert.Equal([[l[2]], [l[0]], [l[1]]], parts.Select(p => p.ItemIds));
         Assert.Equal([Money.Usd(3.00m), Money.Usd(1.00m), Money.Usd(2.00m)], parts.Select(p => p.Subtotal));
         Assert.Equal([0, 1, 2], order.SavedSplitParts.Select(p => p.Position).Order());
@@ -138,9 +149,11 @@ public class SavedSplitHandlerTests
 
         var onePart = Part(l[0], l[1]);
 
-        Assert.Equal(ErrorCode.InvalidSplit, (await _act.SaveSplit(order, onePart)).Error!.Code);
+        var saveResult = await _act.SaveSplit(order, onePart);
 
-        Assert.Equal([[l[0]], [l[1]]], await SavedItemIds(order));
+        Assert.Equal(ErrorCode.InvalidSplit, saveResult.Error!.Code);
+        var savedItemIds = await SavedItemIds(order);
+        Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
     [Fact]
@@ -148,7 +161,9 @@ public class SavedSplitHandlerTests
     {
         var (order, _) = await OrderWithSavedSplit();
 
-        Assert.True((await _act.RemoveSplit(order)).Data!);
+        var removeResult = await _act.RemoveSplit(order);
+
+        Assert.True(removeResult.Data!);
 
         Assert.Empty(order.SavedSplitParts);
     }
@@ -162,7 +177,8 @@ public class SavedSplitHandlerTests
 
         await _act.Close(order, status);
 
-        Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], (await _act.GetSplit(order)).Data!.Parts.Select(p => p.Total));
+        var splitResult = await _act.GetSplit(order);
+        Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], splitResult.Data!.Parts.Select(p => p.Total));
     }
 
     [Theory]
@@ -174,10 +190,15 @@ public class SavedSplitHandlerTests
         await _act.Close(order, status);
         var expected = $"The order is {status}; only an open order can be changed.";
 
-        Assert.Equal(expected, (await _act.SaveSplit(order, Part(l[1]), Part(l[0]))).Error!.Message);
-        Assert.Equal(expected, (await _act.PreviewSplit(order, Part(l[1]), Part(l[0]))).Error!.Message);
-        Assert.Equal(expected, (await _act.RemoveSplit(order)).Error!.Message);
-        Assert.Equal([[l[0]], [l[1]]], await SavedItemIds(order));
+        var saveResult = await _act.SaveSplit(order, Part(l[1]), Part(l[0]));
+        var previewResult = await _act.PreviewSplit(order, Part(l[1]), Part(l[0]));
+        var removeResult = await _act.RemoveSplit(order);
+
+        Assert.Equal(expected, saveResult.Error!.Message);
+        Assert.Equal(expected, previewResult.Error!.Message);
+        Assert.Equal(expected, removeResult.Error!.Message);
+        var savedItemIds = await SavedItemIds(order);
+        Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
     public static TheoryData<string> RealChanges =>
@@ -253,7 +274,8 @@ public class SavedSplitHandlerTests
         };
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([[l[0]], [l[1]]], await SavedItemIds(order));
+        var savedItemIds = await SavedItemIds(order);
+        Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
     [Fact]
@@ -289,7 +311,9 @@ public class SavedSplitHandlerTests
         await _act.ApplyFixedDiscount(order, 50.00m);
         await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
 
-        Assert.Equal(ErrorCode.DiscountExceedsSubtotal, (await _act.RemoveItem(order, l[0])).Error!.Code);
+        var removeItemResult = await _act.RemoveItem(order, l[0]);
+
+        Assert.Equal(ErrorCode.DiscountExceedsSubtotal, removeItemResult.Error!.Code);
 
         Assert.NotEmpty(order.SavedSplitParts);
     }

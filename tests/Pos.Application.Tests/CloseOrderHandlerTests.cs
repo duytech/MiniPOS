@@ -77,7 +77,8 @@ public class CloseOrderHandlerTests
         await _act.SetPaymentMethod(order, PaymentMethod.Card);
         var totalsBefore = OrderPricing.CalculateTotals(order);
 
-        var totals = (await _act.Close(order, status, ClosedAt)).Data!;
+        var totalsResult = await _act.Close(order, status, ClosedAt);
+        var totals = totalsResult.Data!;
 
         Assert.Equal(status, order.Status);
         Assert.Equal(status == OrderStatus.Paid ? ClosedAt : null, order.PaidAt);
@@ -98,7 +99,8 @@ public class CloseOrderHandlerTests
     {
         var order = _act.NewOrder(new Percentage(8.875m));
 
-        var result = (await _act.Close(order, status)).Data!;
+        var closeResult = await _act.Close(order, status);
+        var result = closeResult.Data!;
 
         Assert.Equal(status, order.Status);
         Assert.Empty(order.Items);

@@ -27,7 +27,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
     {
         var orderId = await OrderWithSubtotalAsync(0.70m);
 
-        var order = await (await _client.ApplyDiscountAsync(orderId, new { rate = 15 })).ReadDataAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { rate = 15 });
+        var order = await applyDiscountResponse.ReadDataAsync();
 
         Assert.Equal("0.11", order.Money("discount")); // 15% of 0.70 = 0.105
         Assert.Equal("0.05", order.Money("tax")); // 8.875% of 0.59 = 0.0523625
@@ -40,7 +41,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
         var orderId = await OrderWithSubtotalAsync(10.00m);
         await _client.ApplyDiscountAsync(orderId, new { rate = 15 });
 
-        var order = await (await _client.ApplyDiscountAsync(orderId, new { amount = 2.50m })).ReadDataAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { amount = 2.50m });
+        var order = await applyDiscountResponse.ReadDataAsync();
 
         Assert.Equal("2.50", order.Money("discount"));
         Assert.Equal("0.67", order.Money("tax")); // 8.875% of 7.50 = 0.665625
@@ -60,7 +62,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
         var order = await response.ReadDataAsync();
         Assert.Equal("0.00", order.Money("discount"));
         Assert.Equal("10.89", order.Money("total")); // 10.00 + tax 0.8875
-        Assert.Equal("10.89", (await _client.GetOrderAsync(orderId)).Money("total"));
+        var storedOrder = await _client.GetOrderAsync(orderId);
+        Assert.Equal("10.89", storedOrder.Money("total"));
     }
 
     [Fact]
@@ -68,11 +71,12 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
     {
         var orderId = await OrderWithSubtotalAsync(10.00m);
 
-        await (await _client.ApplyDiscountAsync(orderId, new { amount = 10.01m }))
-            .AssertErrorAsync(ErrorCode.DiscountExceedsSubtotal);
-        await (await _client.ApplyDiscountAsync(orderId, new { rate = 100.01m }))
-            .AssertErrorAsync(ErrorCode.ValidationFailed);
-        Assert.Equal("0.00", (await _client.GetOrderAsync(orderId)).Money("discount"));
+        var tooLargeAmountResponse = await _client.ApplyDiscountAsync(orderId, new { amount = 10.01m });
+        await tooLargeAmountResponse.AssertErrorAsync(ErrorCode.DiscountExceedsSubtotal);
+        var tooLargeRateResponse = await _client.ApplyDiscountAsync(orderId, new { rate = 100.01m });
+        await tooLargeRateResponse.AssertErrorAsync(ErrorCode.ValidationFailed);
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal("0.00", order.Money("discount"));
     }
 
     [Theory]
@@ -113,7 +117,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
         var orderId = await OrderWithSubtotalAsync(0.70m);
         await _client.SetTipAsync(orderId, 15m);
 
-        var order = await (await _client.RemoveTipAsync(orderId)).ReadDataAsync();
+        var removeTipResponse = await _client.RemoveTipAsync(orderId);
+        var order = await removeTipResponse.ReadDataAsync();
 
         Assert.Equal("0.00", order.Money("tip"));
         Assert.Equal("0.76", order.Money("total"));
@@ -149,7 +154,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
         Assert.Equal("11.21", order.Money("total"));
         await AssertListTotalEqualsGetTotalAsync(orderId);
 
-        var cash = await (await _client.SetPaymentMethodAsync(orderId, "Cash")).ReadDataAsync();
+        var setPaymentMethodResponse = await _client.SetPaymentMethodAsync(orderId, "Cash");
+        var cash = await setPaymentMethodResponse.ReadDataAsync();
         Assert.Equal("0.00", cash.Money("surcharge"));
         Assert.Equal("10.89", cash.Money("total"));
     }
@@ -196,7 +202,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
         var response = await change(_client, orderId);
 
         await response.AssertErrorAsync(ErrorCode.OrderNotOpen);
-        Assert.Equal("10.89", (await _client.GetOrderAsync(orderId)).Money("total"));
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal("10.89", order.Money("total"));
     }
 
     [Fact]
@@ -218,7 +225,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
     {
         var menuItem = await _client.CreateMenuItemAsync("Pho", price);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, menuItem, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, menuItem, 1);
+        await addItemResponse.AssertSuccessAsync();
         return orderId;
     }
 
@@ -226,7 +234,8 @@ public class OrderAdjustmentsApiTests(PosApiFactory factory) : IClassFixture<Pos
     {
         var order = await _client.GetOrderAsync(orderId);
         var number = order.GetProperty("number").GetInt32();
-        var list = await (await _client.GetAsync($"/api/orders?search={number}&pageSize=100")).ReadDataAsync();
+        var getResponse = await _client.GetAsync($"/api/orders?search={number}&pageSize=100");
+        var list = await getResponse.ReadDataAsync();
         var listed = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == orderId);
         Assert.Equal(order.Money("total"), listed.Money("total"));
     }

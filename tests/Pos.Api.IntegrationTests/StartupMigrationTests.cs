@@ -25,8 +25,10 @@ public class StartupMigrationTests
 
             using var scope = app.Services.CreateScope();
             var database = scope.ServiceProvider.GetRequiredService<PosDbContext>().Database;
-            Assert.NotEmpty(await database.GetAppliedMigrationsAsync());
-            Assert.Empty(await database.GetPendingMigrationsAsync());
+            var appliedMigrations = await database.GetAppliedMigrationsAsync();
+            Assert.NotEmpty(appliedMigrations);
+            var pendingMigrations = await database.GetPendingMigrationsAsync();
+            Assert.Empty(pendingMigrations);
         }
         finally
         {
@@ -43,7 +45,9 @@ public class StartupMigrationTests
             app.CreateClient();
 
             using var scope = app.Services.CreateScope();
-            Assert.False(await scope.ServiceProvider.GetRequiredService<PosDbContext>().Database.CanConnectAsync());
+            var dbContext = scope.ServiceProvider.GetRequiredService<PosDbContext>();
+            var canConnect = await dbContext.Database.CanConnectAsync();
+            Assert.False(canConnect);
         }
         finally
         {

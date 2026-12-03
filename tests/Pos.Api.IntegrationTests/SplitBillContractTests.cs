@@ -35,7 +35,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var response = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
 
         await response.AssertSuccessAsync();
-        var parts = AssertSplitShape(await response.ReadDataAsync());
+        var split = await response.ReadDataAsync();
+        var parts = AssertSplitShape(split);
         AssertMoney(parts, "subtotal", "60.00", "40.00");
         AssertMoney(parts, "discount", "0.00", "0.00");
         AssertMoney(parts, "surcharge", "0.00", "0.00");
@@ -55,7 +56,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var response = await PreviewSplitAsync(orderId, [items[1].Id], [items[0].Id]);
 
         await response.AssertSuccessAsync();
-        var parts = AssertSplitShape(await response.ReadDataAsync());
+        var split = await response.ReadDataAsync();
+        var parts = AssertSplitShape(split);
         AssertMoney(parts, "subtotal", "40.00", "60.00");
         AssertMoney(parts, "tax", "3.55", "5.33");
         AssertMoney(parts, "total", "43.55", "65.33");
@@ -67,9 +69,12 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Discount_card_surcharge_and_tip_are_each_shared_by_subtotal_share()
     {
         var (orderId, items) = await OrderWithLinesAsync(6.00m, 4.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { rate = 15 })).AssertSuccessAsync();
-        await (await _client.SetPaymentMethodAsync(orderId, "Card")).AssertSuccessAsync();
-        await (await _client.SetTipAsync(orderId, 18m)).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { rate = 15 });
+        await applyDiscountResponse.AssertSuccessAsync();
+        var setPaymentMethodResponse = await _client.SetPaymentMethodAsync(orderId, "Card");
+        await setPaymentMethodResponse.AssertSuccessAsync();
+        var setTipResponse = await _client.SetTipAsync(orderId, 18m);
+        await setTipResponse.AssertSuccessAsync();
         // Order: subtotal 10.00, discount 1.50, surcharge 0.26, tax 0.78, tip 1.53, total 11.07. Shares 60% / 40%:
         // discount 0.90 / 0.60; surcharge 0.156 -> 0.15, 0.104 -> 0.10, +0.01 to the 6.00 part;
         // tax 0.468 -> 0.46, 0.312 -> 0.31, +0.01; tip 0.918 -> 0.91, 0.612 -> 0.61, +0.01.
@@ -86,7 +91,9 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         AssertMoney(parts, "tip", "0.92", "0.61");
         AssertMoney(parts, "total", "6.65", "4.42");
         await AssertPartTotalsAddUpToOrderTotalAsync(orderId, parts);
-        Assert.Equal(Normalize(body), Normalize(await (await GetSplitAsync(orderId)).ReadDataAsync()));
+        var splitResponse = await GetSplitAsync(orderId);
+        var storedSplit = await splitResponse.ReadDataAsync();
+        Assert.Equal(Normalize(body), Normalize(storedSplit));
     }
 
     [Fact]
@@ -99,7 +106,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var response = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id], [items[2].Id]);
 
         await response.AssertSuccessAsync();
-        var parts = AssertSplitShape(await response.ReadDataAsync());
+        var split = await response.ReadDataAsync();
+        var parts = AssertSplitShape(split);
         AssertMoney(parts, "subtotal", "5.00", "5.00", "2.50");
         AssertMoney(parts, "tax", "0.45", "0.44", "0.22");
         AssertMoney(parts, "total", "5.45", "5.44", "2.72");
@@ -116,7 +124,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var response = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id], [items[2].Id]);
 
         await response.AssertSuccessAsync();
-        var parts = AssertSplitShape(await response.ReadDataAsync());
+        var split = await response.ReadDataAsync();
+        var parts = AssertSplitShape(split);
         AssertMoney(parts, "subtotal", "3.33", "3.33", "3.33");
         AssertMoney(parts, "tax", "0.31", "0.29", "0.29");
         AssertMoney(parts, "total", "3.64", "3.62", "3.62");
@@ -132,7 +141,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var response = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id, items[2].Id]);
 
         await response.AssertSuccessAsync();
-        var parts = AssertSplitShape(await response.ReadDataAsync());
+        var split = await response.ReadDataAsync();
+        var parts = AssertSplitShape(split);
         AssertMoney(parts, "subtotal", "60.00", "40.00");
         AssertMoney(parts, "tax", "5.33", "3.55");
         AssertMoney(parts, "total", "65.33", "43.55");
@@ -145,7 +155,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Get_returns_the_saved_split_exactly_as_the_put_returned_it()
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        var saved = await (await PutSplitAsync(orderId, [items[1].Id], [items[0].Id])).ReadDataAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[1].Id], [items[0].Id]);
+        var saved = await putSplitResponse.ReadDataAsync();
 
         var response = await GetSplitAsync(orderId);
 
@@ -161,9 +172,12 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var (orderId, items) = await OrderWithLinesAsync(1.00m, 2.00m, 3.00m, 4.00m);
         // Reverse of the order the items were added in, so database row order would not give it back by chance.
         Guid[] sent = [items[3].Id, items[1].Id, items[0].Id];
-        await (await PutSplitAsync(orderId, sent, [items[2].Id])).AssertSuccessAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, sent, [items[2].Id]);
+        await putSplitResponse.AssertSuccessAsync();
 
-        var parts = AssertSplitShape(await (await GetSplitAsync(orderId)).ReadDataAsync());
+        var splitResponse = await GetSplitAsync(orderId);
+        var storedSplit = await splitResponse.ReadDataAsync();
+        var parts = AssertSplitShape(storedSplit);
 
         Assert.Equal(sent, parts[0].GetProperty("itemIds").EnumerateArray().Select(id => id.GetGuid()));
     }
@@ -174,13 +188,15 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Get_still_returns_the_saved_split_on_a_closed_order(string status)
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        var saved = await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).ReadDataAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        var saved = await putSplitResponse.ReadDataAsync();
         await _client.CloseOrderAsync(orderId, status);
 
         var response = await GetSplitAsync(orderId);
 
         await response.AssertSuccessAsync();
-        Assert.Equal(Normalize(saved), Normalize(await response.ReadDataAsync()));
+        var storedSplit = await response.ReadDataAsync();
+        Assert.Equal(Normalize(saved), Normalize(storedSplit));
     }
 
     [Fact]
@@ -188,7 +204,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     {
         var (orderId, _) = await OrderWithLinesAsync(60.00m, 40.00m);
 
-        await AssertProblemAsync(await GetSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var splitResponse = await GetSplitAsync(orderId);
+        await AssertProblemAsync(splitResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
     }
 
     [Theory]
@@ -199,7 +216,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var (orderId, _) = await OrderWithLinesAsync(60.00m, 40.00m);
         await _client.CloseOrderAsync(orderId, status);
 
-        await AssertProblemAsync(await GetSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var splitResponse = await GetSplitAsync(orderId);
+        await AssertProblemAsync(splitResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
     }
 
     [Fact]
@@ -207,7 +225,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     {
         var orderId = Guid.NewGuid();
 
-        await AssertProblemAsync(await GetSplitAsync(orderId), ErrorCode.OrderNotFound, $"Order '{orderId}' was not found.");
+        var splitResponse = await GetSplitAsync(orderId);
+        await AssertProblemAsync(splitResponse, ErrorCode.OrderNotFound, $"Order '{orderId}' was not found.");
     }
 
     [Fact]
@@ -224,13 +243,15 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Put_replaces_the_saved_split()
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 25.00m, 15.00m);
-        await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id, items[2].Id])).AssertSuccessAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id, items[2].Id]);
+        await putSplitResponse.AssertSuccessAsync();
 
         var second = await PutSplitAsync(orderId, [items[2].Id], [items[1].Id], [items[0].Id]);
 
         await second.AssertSuccessAsync();
         var secondBody = await second.ReadDataAsync();
-        var got = await (await GetSplitAsync(orderId)).ReadDataAsync();
+        var getSplitResponse = await GetSplitAsync(orderId);
+        var got = await getSplitResponse.ReadDataAsync();
         Assert.Equal(Normalize(secondBody), Normalize(got));
         var parts = AssertSplitShape(got);
         AssertMoney(parts, "subtotal", "15.00", "25.00", "60.00");
@@ -289,7 +310,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var response = await SendRawAsync(route, orderId, body);
 
         await AssertProblemAsync(response, ErrorCode.ValidationFailed);
-        await (await GetSplitAsync(orderId)).AssertErrorAsync(ErrorCode.SplitNotFound);
+        var getSplitResponse = await GetSplitAsync(orderId);
+        await getSplitResponse.AssertErrorAsync(ErrorCode.SplitNotFound);
     }
 
     public static TheoryData<string, string> DomainCases => new()
@@ -337,19 +359,23 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
 
         var code = rule is "unknown-item" or "item-of-another-order" ? ErrorCode.ItemNotOnOrder : ErrorCode.InvalidSplit;
         await AssertProblemAsync(response, code, detail);
-        await (await GetSplitAsync(orderId)).AssertErrorAsync(ErrorCode.SplitNotFound);
+        var getSplitResponse = await GetSplitAsync(orderId);
+        await getSplitResponse.AssertErrorAsync(ErrorCode.SplitNotFound);
     }
 
     [Fact]
     public async Task Rejected_put_keeps_the_previously_saved_split()
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        var saved = await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).ReadDataAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        var saved = await putSplitResponse.ReadDataAsync();
 
         var response = await PutSplitAsync(orderId, [items[0].Id, items[1].Id]);
 
         await AssertProblemAsync(response, ErrorCode.InvalidSplit, "A split needs at least two parts.");
-        Assert.Equal(Normalize(saved), Normalize(await (await GetSplitAsync(orderId)).ReadDataAsync()));
+        var splitResponse = await GetSplitAsync(orderId);
+        var storedSplit = await splitResponse.ReadDataAsync();
+        Assert.Equal(Normalize(saved), Normalize(storedSplit));
     }
 
     [Theory]
@@ -366,7 +392,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
 
         await AssertProblemAsync(
             response, ErrorCode.OrderNotOpen, $"The order is {status}; only an open order can be changed.");
-        await (await GetSplitAsync(orderId)).AssertErrorAsync(ErrorCode.SplitNotFound);
+        var getSplitResponse = await GetSplitAsync(orderId);
+        await getSplitResponse.AssertErrorAsync(ErrorCode.SplitNotFound);
     }
 
     [Fact]
@@ -402,7 +429,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         Assert.NotEmpty(accepted);
         var stored = await GetSplitAsync(orderId);
         await stored.AssertSuccessAsync();
-        Assert.Contains(Normalize(await stored.ReadDataAsync()), accepted);
+        var storedSplit = await stored.ReadDataAsync();
+        Assert.Contains(Normalize(storedSplit), accepted);
     }
 
     // ---------------------------------------------------------------- POST /split/preview
@@ -419,9 +447,11 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var parts = AssertSplitShape(previewBody);
         AssertMoney(parts, "tax", "5.33", "3.55");
         AssertMoney(parts, "total", "65.33", "43.55");
-        await AssertProblemAsync(await GetSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var splitResponse = await GetSplitAsync(orderId);
+        await AssertProblemAsync(splitResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
 
-        var saved = await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).ReadDataAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        var saved = await putSplitResponse.ReadDataAsync();
         Assert.Equal(Normalize(previewBody), Normalize(saved));
     }
 
@@ -429,12 +459,15 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Preview_does_not_replace_a_saved_split()
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        var saved = await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).ReadDataAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        var saved = await putSplitResponse.ReadDataAsync();
 
         var preview = await PreviewSplitAsync(orderId, [items[1].Id], [items[0].Id]);
 
         await preview.AssertSuccessAsync();
-        Assert.Equal(Normalize(saved), Normalize(await (await GetSplitAsync(orderId)).ReadDataAsync()));
+        var splitResponse = await GetSplitAsync(orderId);
+        var storedSplit = await splitResponse.ReadDataAsync();
+        Assert.Equal(Normalize(saved), Normalize(storedSplit));
     }
 
     [Fact]
@@ -453,13 +486,16 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Delete_succeeds_then_get_and_delete_are_not_found()
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).AssertSuccessAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        await putSplitResponse.AssertSuccessAsync();
 
         var response = await DeleteSplitAsync(orderId);
 
         await response.AssertSuccessAsync();
-        await AssertProblemAsync(await GetSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
-        await AssertProblemAsync(await DeleteSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var splitResponse = await GetSplitAsync(orderId);
+        await AssertProblemAsync(splitResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var deleteResponse = await DeleteSplitAsync(orderId);
+        await AssertProblemAsync(deleteResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
     }
 
     [Fact]
@@ -467,7 +503,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     {
         var (orderId, _) = await OrderWithLinesAsync(60.00m, 40.00m);
 
-        await AssertProblemAsync(await DeleteSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var deleteResponse = await DeleteSplitAsync(orderId);
+        await AssertProblemAsync(deleteResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
     }
 
     [Fact]
@@ -475,7 +512,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     {
         var orderId = Guid.NewGuid();
 
-        await AssertProblemAsync(await DeleteSplitAsync(orderId), ErrorCode.OrderNotFound, $"Order '{orderId}' was not found.");
+        var deleteResponse = await DeleteSplitAsync(orderId);
+        await AssertProblemAsync(deleteResponse, ErrorCode.OrderNotFound, $"Order '{orderId}' was not found.");
     }
 
     [Fact]
@@ -492,14 +530,17 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     public async Task Delete_on_a_closed_order_with_a_split_is_rejected_and_keeps_it(string status)
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        var saved = await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).ReadDataAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        var saved = await putSplitResponse.ReadDataAsync();
         await _client.CloseOrderAsync(orderId, status);
 
         var response = await DeleteSplitAsync(orderId);
 
         await AssertProblemAsync(
             response, ErrorCode.OrderNotOpen, $"The order is {status}; only an open order can be changed.");
-        Assert.Equal(Normalize(saved), Normalize(await (await GetSplitAsync(orderId)).ReadDataAsync()));
+        var splitResponse = await GetSplitAsync(orderId);
+        var storedSplit = await splitResponse.ReadDataAsync();
+        Assert.Equal(Normalize(saved), Normalize(storedSplit));
     }
 
     [Theory]
@@ -510,14 +551,16 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         var (orderId, _) = await OrderWithLinesAsync(60.00m, 40.00m);
         await _client.CloseOrderAsync(orderId, status);
 
-        await AssertProblemAsync(await DeleteSplitAsync(orderId), ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
+        var deleteResponse = await DeleteSplitAsync(orderId);
+        await AssertProblemAsync(deleteResponse, ErrorCode.SplitNotFound, $"Split '{orderId}' was not found.");
     }
 
     [Fact]
     public async Task Parallel_deletes_remove_the_split_once()
     {
         var (orderId, items) = await OrderWithLinesAsync(60.00m, 40.00m);
-        await (await PutSplitAsync(orderId, [items[0].Id], [items[1].Id])).AssertSuccessAsync();
+        var putSplitResponse = await PutSplitAsync(orderId, [items[0].Id], [items[1].Id]);
+        await putSplitResponse.AssertSuccessAsync();
 
         Func<Task<HttpResponseMessage>> DeleteRequest(int _) => () => DeleteSplitAsync(orderId);
 
@@ -529,7 +572,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
             .ToList();
         Assert.True(unexpected.Count == 0, $"Expected only success, SplitNotFound or ConcurrentChange, got: {Describe(unexpected)}");
         Assert.Single(results, r => r.Error is null);
-        await (await GetSplitAsync(orderId)).AssertErrorAsync(ErrorCode.SplitNotFound);
+        var getSplitResponse = await GetSplitAsync(orderId);
+        await getSplitResponse.AssertErrorAsync(ErrorCode.SplitNotFound);
     }
 
     // ---------------------------------------------------------------- R5: real change clears, no-op keeps
@@ -579,7 +623,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         else
         {
             await split.AssertSuccessAsync();
-            Assert.Equal(Normalize(savedBody), Normalize(await split.ReadDataAsync()));
+            var storedSplit = await split.ReadDataAsync();
+            Assert.Equal(Normalize(savedBody), Normalize(storedSplit));
         }
     }
 
@@ -630,7 +675,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
                 return await _client.RemoveTipAsync(orderId);
             case "payment-method-different":
             case "payment-method-same":
-                var current = (await _client.GetOrderAsync(orderId)).GetProperty("paymentMethod").GetString();
+                var order = await _client.GetOrderAsync(orderId);
+                var current = order.GetProperty("paymentMethod").GetString();
                 var other = current == "Card" ? "Cash" : "Card";
                 return await _client.SetPaymentMethodAsync(orderId, change == "payment-method-same" ? current! : other);
             case "pay":
@@ -686,7 +732,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
                 $"Split item {i} {Guid.NewGuid():N}", prices[i]);
             var response = await _client.AddItemAsync(orderId, menuItemId, 1);
             await response.AssertSuccessAsync();
-            var itemId = (await response.ReadDataAsync()).GetProperty("items").EnumerateArray()
+            var order = await response.ReadDataAsync();
+            var itemId = order.GetProperty("items").EnumerateArray()
                 .Single(l => l.GetProperty("menuItemId").GetGuid() == menuItemId).GetProperty("id").GetGuid();
             var item = new OrderItemRef(itemId, menuItemId);
             items.Add(item);
@@ -719,8 +766,14 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
     {
         using var response = await send();
         var outcome = await response.OutcomeAsync();
-        var body = outcome is null ? await response.ReadDataAsync() : (await response.ReadJsonAsync()).GetProperty("error");
-        return new Result(outcome, body);
+        if (outcome is null)
+        {
+            var data = await response.ReadDataAsync();
+            return new Result(outcome, data);
+        }
+
+        var body = await response.ReadJsonAsync();
+        return new Result(outcome, body.GetProperty("error"));
     }
 
     private static string Describe(IEnumerable<Result> results) =>

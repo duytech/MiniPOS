@@ -37,13 +37,14 @@ public class UnexpectedErrorTests(PosApiFactory factory) : IClassFixture<PosApiF
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Equal(500, (await response.ReadJsonAsync()).GetProperty("status").GetInt32());
+        var problem = await response.ReadJsonAsync();
+        Assert.Equal(500, problem.GetProperty("status").GetInt32());
         Assert.DoesNotContain(nameof(InvalidOperationException), body, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(ThrowingMenuItemRepository), body, StringComparison.Ordinal);
         Assert.DoesNotContain(OuterSecret, body, StringComparison.Ordinal);
         Assert.DoesNotContain(InnerSecret, body, StringComparison.Ordinal);
         Assert.DoesNotContain(" at ", body, StringComparison.Ordinal); // stack frame
-        Assert.False((await response.ReadJsonAsync()).TryGetProperty("exception", out _));
+        Assert.False(problem.TryGetProperty("exception", out _));
     }
 
     [Fact]

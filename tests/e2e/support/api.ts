@@ -17,14 +17,16 @@ interface Envelope {
 
 /** The whole envelope; every expected answer is HTTP 200, success or failure. */
 export async function envelopeOf(response: ApiAnswer): Promise<Envelope> {
-  expect(response.status(), await response.text()).toBe(200);
+  const text = await response.text();
+  expect(response.status(), text).toBe(200);
   return (await response.json()) as Envelope;
 }
 
 /** The data of a successful answer; fails on an expected failure too, which is also HTTP 200. */
 export async function dataOf<T>(response: ApiAnswer): Promise<T> {
   const envelope = await envelopeOf(response);
-  expect(envelope.isSuccess, await response.text()).toBe(true);
+  const text = await response.text();
+  expect(envelope.isSuccess, text).toBe(true);
   return envelope.data as T;
 }
 
@@ -41,7 +43,8 @@ export async function createMenuItem(api: APIRequestContext, name: string, price
 
 export async function createOrder(api: APIRequestContext): Promise<string> {
   const response = await api.post('/api/orders');
-  return (await dataOf<{ id: string }>(response)).id;
+  const order = await dataOf<{ id: string }>(response);
+  return order.id;
 }
 
 export async function addItem(

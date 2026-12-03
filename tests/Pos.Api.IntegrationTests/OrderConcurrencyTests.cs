@@ -17,7 +17,8 @@ public class OrderConcurrencyTests(PosApiFactory factory) : IClassFixture<PosApi
         var pho = await _client.CreateMenuItemAsync("Pho", 7.70m);
         var orderId = await _client.CreateOrderAsync();
         // Create the item first so the parallel requests all update the same row.
-        await (await _client.AddItemAsync(orderId, pho, 1)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, pho, 1);
+        await addItemResponse.AssertSuccessAsync();
 
         var statuses = await FireInParallel(_ => _client.AddItemAsync(orderId, pho, 1));
 
@@ -41,7 +42,8 @@ public class OrderConcurrencyTests(PosApiFactory factory) : IClassFixture<PosApi
 
         Assert.All(statuses, s => Assert.True(s is null or ErrorCode.ConcurrentChange or ErrorCode.DataConflict, $"Unexpected {s}"));
         var succeeded = statuses.Count(s => s is null);
-        var items = (await _client.GetOrderAsync(orderId)).GetProperty("items").EnumerateArray().ToList();
+        var order = await _client.GetOrderAsync(orderId);
+        var items = order.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(succeeded, items.Sum(l => l.GetProperty("quantity").GetInt32()));
         Assert.Single(items);
     }
@@ -56,7 +58,8 @@ public class OrderConcurrencyTests(PosApiFactory factory) : IClassFixture<PosApi
 
         Assert.All(statuses, s => Assert.True(s is null or ErrorCode.ConcurrentChange or ErrorCode.DataConflict, $"Unexpected {s}"));
         var succeeded = statuses.Count(s => s is null);
-        var items = (await _client.GetOrderAsync(orderId)).GetProperty("items").GetArrayLength();
+        var order = await _client.GetOrderAsync(orderId);
+        var items = order.GetProperty("items").GetArrayLength();
         Assert.Equal(succeeded, items);
     }
 
@@ -70,7 +73,8 @@ public class OrderConcurrencyTests(PosApiFactory factory) : IClassFixture<PosApi
             var response = await _client.PostAsync("/api/orders", null);
             if (await response.OutcomeAsync() is null)
             {
-                numbers.Add((await response.ReadDataAsync()).GetProperty("number").GetInt32());
+                var order = await response.ReadDataAsync();
+                numbers.Add(order.GetProperty("number").GetInt32());
             }
 
             return response;

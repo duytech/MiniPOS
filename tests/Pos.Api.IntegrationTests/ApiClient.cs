@@ -11,13 +11,15 @@ internal static class ApiClient
     public static async Task<Guid> CreateMenuItemAsync(this HttpClient client, string name, decimal price)
     {
         var response = await client.PostAsJsonAsync("/api/menu-items", new { name, price });
-        return (await response.ReadDataAsync()).GetProperty("id").GetGuid();
+        var menuItem = await response.ReadDataAsync();
+        return menuItem.GetProperty("id").GetGuid();
     }
 
     public static async Task<Guid> CreateOrderAsync(this HttpClient client)
     {
         var response = await client.PostAsync("/api/orders", null);
-        return (await response.ReadDataAsync()).GetProperty("id").GetGuid();
+        var order = await response.ReadDataAsync();
+        return order.GetProperty("id").GetGuid();
     }
 
     public static Task<HttpResponseMessage> AddItemAsync(
@@ -92,8 +94,9 @@ internal static class ApiClient
     /// <summary>Null on success, else the error code. Every expected outcome is HTTP 200, so anything else fails here.</summary>
     public static async Task<ErrorCode?> OutcomeAsync(this HttpResponseMessage response)
     {
+        var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK,
-            $"Expected HTTP 200, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+            $"Expected HTTP 200, got {(int)response.StatusCode}: {content}");
         var body = await response.ReadJsonAsync();
         return body.GetProperty("isSuccess").GetBoolean()
             ? null
@@ -103,15 +106,18 @@ internal static class ApiClient
     public static async Task AssertSuccessAsync(this HttpResponseMessage response)
     {
         var outcome = await response.OutcomeAsync();
-        Assert.True(outcome is null, $"Expected success, got: {await response.Content.ReadAsStringAsync()}");
+        var content = await response.Content.ReadAsStringAsync();
+        Assert.True(outcome is null, $"Expected success, got: {content}");
     }
 
     public static async Task AssertErrorAsync(this HttpResponseMessage response, ErrorCode code, string? message = null)
     {
-        Assert.Equal(code, await response.OutcomeAsync());
+        var outcome = await response.OutcomeAsync();
+        Assert.Equal(code, outcome);
         if (message is not null)
         {
-            Assert.Equal(message, (await response.ReadJsonAsync()).GetProperty("error").GetProperty("message").GetString());
+            var body = await response.ReadJsonAsync();
+            Assert.Equal(message, body.GetProperty("error").GetProperty("message").GetString());
         }
     }
 
@@ -119,12 +125,14 @@ internal static class ApiClient
     public static async Task<JsonElement> ReadDataAsync(this HttpResponseMessage response)
     {
         await response.AssertSuccessAsync();
-        return (await response.ReadJsonAsync()).GetProperty("data");
+        var body = await response.ReadJsonAsync();
+        return body.GetProperty("data");
     }
 
     public static async Task<JsonElement> ReadJsonAsync(this HttpResponseMessage response)
     {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var content = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(content);
         return document.RootElement.Clone();
     }
 

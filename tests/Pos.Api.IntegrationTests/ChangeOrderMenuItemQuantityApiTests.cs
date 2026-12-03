@@ -23,7 +23,8 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
         Assert.Equal("16.00", order.Money("subtotal"));
         Assert.Equal("1.42", order.Money("tax")); // 8.875% of 16.00 = 1.42
         Assert.Equal("17.42", order.Money("total"));
-        Assert.Equal("17.42", (await _client.GetOrderAsync(orderId)).Money("total"));
+        var storedOrder = await _client.GetOrderAsync(orderId);
+        Assert.Equal("17.42", storedOrder.Money("total"));
         await AssertListTotalEqualsGetTotalAsync(orderId);
     }
 
@@ -31,9 +32,11 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
     public async Task Percent_discount_follows_the_new_subtotal_and_midpoint_rounds_away_from_zero()
     {
         var (orderId, phoItem, _) = await OrderWithPhoAndTeaAsync(0.35m, 1, 2.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { rate = 15 })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { rate = 15 });
+        await applyDiscountResponse.AssertSuccessAsync();
 
-        var order = await (await _client.ChangeItemQuantityAsync(orderId, phoItem, 2)).ReadDataAsync();
+        var changeItemQuantityResponse = await _client.ChangeItemQuantityAsync(orderId, phoItem, 2);
+        var order = await changeItemQuantityResponse.ReadDataAsync();
 
         Assert.Equal("2.70", order.Money("subtotal"));
         Assert.Equal("0.41", order.Money("discount")); // 15% of 2.70 = 0.405
@@ -46,7 +49,8 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
     public async Task Fixed_discount_more_than_the_new_subtotal_is_rejected_and_leaves_the_order_unchanged()
     {
         var (orderId, phoItem, _) = await OrderWithPhoAndTeaAsync(3.85m, 3, 2.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { amount = 9.71m })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { amount = 9.71m });
+        await applyDiscountResponse.AssertSuccessAsync();
 
         var response = await _client.ChangeItemQuantityAsync(orderId, phoItem, 2); // subtotal would be 9.70
 
@@ -61,7 +65,8 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
     public async Task Fixed_discount_equal_to_the_new_subtotal_allows_the_change()
     {
         var (orderId, phoItem, _) = await OrderWithPhoAndTeaAsync(3.85m, 3, 2.00m);
-        await (await _client.ApplyDiscountAsync(orderId, new { amount = 9.70m })).AssertSuccessAsync();
+        var applyDiscountResponse = await _client.ApplyDiscountAsync(orderId, new { amount = 9.70m });
+        await applyDiscountResponse.AssertSuccessAsync();
 
         var response = await _client.ChangeItemQuantityAsync(orderId, phoItem, 2);
 
@@ -95,7 +100,8 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
         var response = await _client.ChangeItemQuantityAsync(orderId, teaItem, int.MaxValue);
 
         await response.AssertSuccessAsync();
-        Assert.Equal(int.MaxValue, QuantityOf(await _client.GetOrderAsync(orderId), teaItem));
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal(int.MaxValue, QuantityOf(order, teaItem));
     }
 
     [Theory]
@@ -108,7 +114,8 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
         var response = await _client.ChangeItemQuantityAsync(orderId, teaItem, quantity);
 
         await response.AssertErrorAsync(ErrorCode.ValidationFailed);
-        Assert.Equal(1, QuantityOf(await _client.GetOrderAsync(orderId), teaItem));
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal(1, QuantityOf(order, teaItem));
     }
 
     [Fact]
@@ -143,10 +150,13 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
     public async Task Unknown_or_removed_item_is_not_found()
     {
         var (orderId, _, teaItem) = await OrderWithPhoAndTeaAsync(10.00m, 1, 2.00m);
-        await (await _client.RemoveItemAsync(orderId, teaItem)).AssertSuccessAsync();
+        var removeItemResponse = await _client.RemoveItemAsync(orderId, teaItem);
+        await removeItemResponse.AssertSuccessAsync();
 
-        await (await _client.ChangeItemQuantityAsync(orderId, teaItem, 2)).AssertErrorAsync(ErrorCode.OrderItemNotFound);
-        await (await _client.ChangeItemQuantityAsync(orderId, Guid.NewGuid(), 2)).AssertErrorAsync(ErrorCode.OrderItemNotFound);
+        var removedItemResponse = await _client.ChangeItemQuantityAsync(orderId, teaItem, 2);
+        await removedItemResponse.AssertErrorAsync(ErrorCode.OrderItemNotFound);
+        var unknownItemResponse = await _client.ChangeItemQuantityAsync(orderId, Guid.NewGuid(), 2);
+        await unknownItemResponse.AssertErrorAsync(ErrorCode.OrderItemNotFound);
     }
 
     [Fact]
@@ -158,8 +168,10 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
         var response = await _client.ChangeItemQuantityAsync(orderId, otherTeaItem, 5);
 
         await response.AssertErrorAsync(ErrorCode.OrderItemNotFound);
-        Assert.Equal("12.00", (await _client.GetOrderAsync(orderId)).Money("subtotal"));
-        Assert.Equal(1, QuantityOf(await _client.GetOrderAsync(otherOrderId), otherTeaItem));
+        var order = await _client.GetOrderAsync(orderId);
+        Assert.Equal("12.00", order.Money("subtotal"));
+        var otherOrder = await _client.GetOrderAsync(otherOrderId);
+        Assert.Equal(1, QuantityOf(otherOrder, otherTeaItem));
     }
 
     [Theory]
@@ -187,10 +199,12 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
         var phoItem = await _client.CreateMenuItemAsync("Pho", pho);
         var teaItem = await _client.CreateMenuItemAsync("Tea", tea);
         var orderId = await _client.CreateOrderAsync();
-        await (await _client.AddItemAsync(orderId, phoItem, phoQuantity)).AssertSuccessAsync();
+        var addItemResponse = await _client.AddItemAsync(orderId, phoItem, phoQuantity);
+        await addItemResponse.AssertSuccessAsync();
         var response = await _client.AddItemAsync(orderId, teaItem, 1);
         await response.AssertSuccessAsync();
-        var items = (await response.ReadDataAsync()).GetProperty("items").EnumerateArray().ToList();
+        var order = await response.ReadDataAsync();
+        var items = order.GetProperty("items").EnumerateArray().ToList();
         Guid ItemOf(Guid menuItemId) =>
             items.Single(l => l.GetProperty("menuItemId").GetGuid() == menuItemId).GetProperty("id").GetGuid();
         return (orderId, ItemOf(phoItem), ItemOf(teaItem));
@@ -200,7 +214,8 @@ public class ChangeOrderMenuItemQuantityApiTests(PosApiFactory factory) : IClass
     {
         var order = await _client.GetOrderAsync(orderId);
         var number = order.GetProperty("number").GetInt32();
-        var list = await (await _client.GetAsync($"/api/orders?search={number}&pageSize=100")).ReadDataAsync();
+        var getResponse = await _client.GetAsync($"/api/orders?search={number}&pageSize=100");
+        var list = await getResponse.ReadDataAsync();
         var listed = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == orderId);
         Assert.Equal(order.Money("total"), listed.Money("total"));
     }
