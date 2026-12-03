@@ -507,3 +507,12 @@ Important design decisions: what, why, when. Newest first.
   Existing code in `tests/` and `web/` now follows it (`src/` had none).
 - **Why:** the owner's choice: an `await` inside another expression hides an async step and the order the work runs in;
   a named result reads as one step per line.
+
+## 2026-12-03: Coding standards rule 8: an awaited result is not an operator operand (#192)
+- **What:** rule 8 (#190) now also forbids the result of `await` as an operand of any operator, casts and the
+  null-forgiving `!` included: `(int)(await x)!`, `(await x) as T`, `await x is null` now name the result first. The
+  cast exception is gone. Still inline: `await x;`, `var y = await x;`, `return await x;`, a switch or `?:` arm, and
+  `if (await IsReadyAsync())`. The validating command and query handlers in `src/` and five places in `tests/` now
+  follow it.
+- **Why:** the owner's choice: a line like `(int)(await x)! == count` mixes an async step, a null assertion, a cast and
+  a comparison; one rule with no operator exceptions is simpler to apply than a list of allowed ones.

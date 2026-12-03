@@ -92,6 +92,7 @@ public class ConcurrentAddItemTests(PosApiFactory factory) : IClassFixture<PosAp
         await using var cmd = new NpgsqlCommand(menuItemQuantitySql, conn);
         cmd.Parameters.AddWithValue("o", orderId);
         cmd.Parameters.AddWithValue("m", menuItemId);
-        return (int)(await cmd.ExecuteScalarAsync())!;
+        var storedQuantity = await cmd.ExecuteScalarAsync();
+        return (int)storedQuantity!;
     }
 }

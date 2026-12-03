@@ -120,14 +120,17 @@ The result of `await` is not passed as an argument to a method, function or cons
 member access or call: `(await x).Data`, `(await x).AssertSuccessAsync()`. Put it in a variable named for what it
 holds, then use the variable. Test assertions (`Assert.*`, `expect(...)`) are no exception. An `await` inside string
 interpolation, or inside a tuple, object or array literal, counts too: `return (await response.OutcomeAsync(), rate);`
-names the outcome first.
+names the outcome first. Nor is the result an operand of any operator, casts and the null-forgiving `!` included:
+`(int)(await x)!`, `(await x) as T`, `await x is null`, `await x == y`.
 
-Stay inline: `await x;` as a statement, `var y = await x;` and `using var y = await x;`, `return await x;`,
-`return (await x) as T;` (a cast is not a member access), a switch-expression or `?:` arm (`"Paid" => await ...`), and
-`if (await IsReadyAsync())`. The body of a lambda follows this rule on its own.
+Stay inline: `await x;` as a statement, `var y = await x;` and `using var y = await x;`, `return await x;`, a
+switch-expression or `?:` arm (`"Paid" => await ...`), and `if (await IsReadyAsync())`. The body of a lambda follows
+this rule on its own.
 
 | Do | Don't |
 |----|-------|
 | `var tipResponse = await _client.SetTipAsync(orderId, 18m);`<br>`await tipResponse.AssertSuccessAsync();` | `await (await _client.SetTipAsync(orderId, 18m)).AssertSuccessAsync();` |
 | `var isPaid = await StoredAsync<bool>(orderId, "paid_at IS NOT NULL");`<br>`Assert.True(isPaid);` | `Assert.True(await StoredAsync<bool>(orderId, "paid_at IS NOT NULL"));` |
 | `const partCount = await selectedLabel(partCountSelect);`<br>`expect(partCount).toBe('2');` | `expect(await selectedLabel(partCountSelect)).toBe('2');` |
+| `var blockedCount = await countBlocked.ExecuteScalarAsync();`<br>`var isEveryRequestBlocked = (int)blockedCount! == running.Count;` | `var isEveryRequestBlocked = (int)(await countBlocked.ExecuteScalarAsync())! == running.Count;` |
+| `var error = await validators.FirstErrorAsync(command, cancellationToken);`<br>`if (error is not null)` | `if (await validators.FirstErrorAsync(command, cancellationToken) is { } error)` |

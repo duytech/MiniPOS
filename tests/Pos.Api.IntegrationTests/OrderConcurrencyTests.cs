@@ -71,7 +71,8 @@ public class OrderConcurrencyTests(PosApiFactory factory) : IClassFixture<PosApi
         var statuses = await FireInParallel(async _ =>
         {
             var response = await _client.PostAsync("/api/orders", null);
-            if (await response.OutcomeAsync() is null)
+            var outcome = await response.OutcomeAsync();
+            if (outcome is null)
             {
                 var order = await response.ReadDataAsync();
                 numbers.Add(order.GetProperty("number").GetInt32());
