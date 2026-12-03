@@ -144,7 +144,8 @@ export async function expectDetailFitsPhone(page: Page): Promise<void> {
   const unitPrices = rows.locator(`td:nth-child(${unitIdx + 1})`).or(rows.getByText(/^\S+ each$/));
   await expectAllOnScreen(page, unitPrices, 'unit prices');
   await expectAllOnScreen(page, rows.locator(`td:nth-child(${totalIdx + 1})`), 'item total cells');
-  await expectAllOnScreen(page, page.getByRole('button', { name: /^Remove / }), 'Remove buttons', 'aria-label');
+  const removeButtons = page.getByRole('button', { name: /^Remove / });
+  await expectAllOnScreen(page, removeButtons, 'Remove buttons', 'aria-label');
   await expectAllOnScreen(page, page.locator('dd'), 'summary amounts');
 }
 

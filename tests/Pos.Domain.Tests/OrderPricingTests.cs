@@ -114,7 +114,9 @@ public class OrderPricingTests
     [Fact]
     public void Tax_is_rounded_to_cents()
     {
-        var totals = OrderPricing.CalculateTotals(OrderWith(10.00m, NycTax)); // 0.8875
+        var order = OrderWith(10.00m, NycTax);
+
+        var totals = OrderPricing.CalculateTotals(order); // 0.8875
 
         Assert.Equal(Money.Usd(0.89m), totals.Tax);
         Assert.Equal(Money.Usd(10.89m), totals.Total);
@@ -123,7 +125,9 @@ public class OrderPricingTests
     [Fact]
     public void Tax_is_rounded_away_from_zero_at_the_midpoint()
     {
-        var totals = OrderPricing.CalculateTotals(OrderWith(12.00m, NycTax)); // 1.065
+        var order = OrderWith(12.00m, NycTax);
+
+        var totals = OrderPricing.CalculateTotals(order); // 1.065
 
         Assert.Equal(Money.Usd(1.07m), totals.Tax);
         Assert.Equal(Money.Usd(13.07m), totals.Total);

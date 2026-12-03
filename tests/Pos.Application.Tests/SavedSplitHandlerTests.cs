@@ -21,7 +21,8 @@ public class SavedSplitHandlerTests
         var itemIds = new List<Guid>();
         foreach (var price in prices)
         {
-            itemIds.Add(await _act.AddPricedItem(order, price));
+            var itemId = await _act.AddPricedItem(order, price);
+            itemIds.Add(itemId);
         }
 
         return (order, itemIds.ToArray());
@@ -119,7 +120,8 @@ public class SavedSplitHandlerTests
     public async Task A_second_save_replaces_the_first()
     {
         var (order, l) = await OrderWithItems(1.00m, 2.00m, 3.00m);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1], l[2]));
+        var secondAndThird = Part(l[1], l[2]);
+        await _act.SaveSplit(order, Part(l[0]), secondAndThird);
 
         await _act.SaveSplit(order, Part(l[2]), Part(l[0]), Part(l[1]));
 
@@ -134,7 +136,9 @@ public class SavedSplitHandlerTests
     {
         var (order, l) = await OrderWithSavedSplit();
 
-        Assert.Equal(ErrorCode.InvalidSplit, (await _act.SaveSplit(order, Part(l[0], l[1]))).Error!.Code);
+        var onePart = Part(l[0], l[1]);
+
+        Assert.Equal(ErrorCode.InvalidSplit, (await _act.SaveSplit(order, onePart)).Error!.Code);
 
         Assert.Equal([[l[0]], [l[1]]], await SavedItemIds(order));
     }
@@ -187,10 +191,11 @@ public class SavedSplitHandlerTests
     public async Task A_real_change_clears_the_saved_split(string change)
     {
         var (order, l) = await OrderWithAdjustmentsAndSavedSplit();
+        var tea = OrderActions.Item("Tea", 2.00m);
 
         var result = change switch
         {
-            "add-item" => await _act.AddItem(order, OrderActions.Item("Tea", 2.00m), 1),
+            "add-item" => await _act.AddItem(order, tea, 1),
             "remove-item" => await _act.RemoveItem(order, l[1]),
             "change-quantity" => await _act.ChangeQuantity(order, l[0], 2),
             "apply-other-discount" => await _act.ApplyPercentDiscount(order, 20m),

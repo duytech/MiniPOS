@@ -67,17 +67,24 @@ method then reads as a list of steps.
 ## 5. Name a long call before passing it on
 
 When an argument is itself a long call, put its result in a variable named for what it holds, then pass the variable.
-A call is long when it spans more than one line, or when it nests calls two or more levels deep inside the argument.
+A call (method, function or constructor, `new` included) is long when it has two or more arguments, spans more than one
+line, or nests calls two or more levels deep inside the argument. A lambda passed as an argument is not a call: the
+calls inside its body follow this rule on their own.
 
 Stay inline:
-- Short calls that read at a glance, such as static factories: `Result.Ok(OrderDto.From(order))`,
-  `Result.Fail<OrderDto>(NotFoundErrors.Order(id))`.
+- Calls with no argument or one argument that read at a glance, such as static factories:
+  `Result.Ok(OrderDto.From(order))`, `Result.Fail<OrderDto>(NotFoundErrors.Order(id))`.
 - A one-line LINQ chain passed to a DTO constructor or factory: `order.Items.Select(OrderMenuItemDto.From).ToList()`.
-- A one-line LINQ chain in a test assertion: `Assert.Equal(expected, parts.Select(p => p.Total))`.
+- In a test assertion (`Assert.*`, `expect(...)`): one one-line call passed straight in, when none of its own arguments
+  is a long call: `Assert.Equal(Money.Usd(10.03m), OrderPricing.CalculateSubtotalWithQuantity(order, burger, 0))`,
+  `Assert.Equal(Usd(33.34m, 33.33m, 33.33m), parts.Select(p => p.Total))`,
+  `Assert.True(await StoredAsync<bool>(orderId, "paid_at IS NOT NULL"))`. Not inline:
+  `Assert.Equal(code, OrderSplitting.Split(order, [Part(a, b), Part(c)]).Error!.Code)`, since `Part(a, b)` is long.
 - RxJS operators inside `pipe(...)`; the pipeline itself, when passed on (e.g. to `toSignal`), is a long call.
 
 | Do | Don't |
 |----|-------|
+| `var command = new AddOrderItemCommand(id, menuItemId, quantity, notes);`<br>`await handler.HandleAsync(command, cancellationToken);` | `await handler.HandleAsync(new AddOrderItemCommand(id, menuItemId, quantity, notes), cancellationToken);` |
 | `var splitParts = Enumerable.Range(0, parts)`<br>`    .Select(i => new SplitPart(…))`<br>`    .ToList();`<br>`return Result.Ok<IReadOnlyList<SplitPart>>(splitParts);` | `return Result.Ok<IReadOnlyList<SplitPart>>(Enumerable.Range(0, parts)`<br>`    .Select(i => new SplitPart(…))`<br>`    .ToList());` |
 
 ## 6. Name a lambda that spans lines

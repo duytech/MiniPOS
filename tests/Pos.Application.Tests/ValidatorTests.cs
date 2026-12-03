@@ -26,8 +26,8 @@ public class ValidatorTests
     [InlineData(1, true)]
     public void Add_item_quantity_must_be_positive(int quantity, bool isValid)
     {
-        var result = Validator<AddOrderItemCommand>()
-            .Validate(new AddOrderItemCommand(Guid.NewGuid(), Guid.NewGuid(), quantity, null));
+        var command = new AddOrderItemCommand(Guid.NewGuid(), Guid.NewGuid(), quantity, null);
+        var result = Validator<AddOrderItemCommand>().Validate(command);
 
         Assert.Equal(isValid, result.IsValid);
     }
@@ -35,8 +35,8 @@ public class ValidatorTests
     [Fact]
     public void Add_item_requires_the_menu_item_id()
     {
-        var result = Validator<AddOrderItemCommand>()
-            .Validate(new AddOrderItemCommand(Guid.NewGuid(), Guid.Empty, 1, null));
+        var command = new AddOrderItemCommand(Guid.NewGuid(), Guid.Empty, 1, null);
+        var result = Validator<AddOrderItemCommand>().Validate(command);
 
         Assert.Equal(["MenuItemId"], result.Errors.Select(e => e.PropertyName));
     }
@@ -48,8 +48,8 @@ public class ValidatorTests
     [InlineData("10000000000.00", false)]
     public void Menu_item_price_must_fit_the_money_column_and_not_be_negative(string price, bool isValid)
     {
-        var result = Validator<CreateMenuItemCommand>()
-            .Validate(new CreateMenuItemCommand("Tea", Money.Usd(decimal.Parse(price, CultureInfo.InvariantCulture))));
+        var command = new CreateMenuItemCommand("Tea", Money.Usd(ParseDecimal(price)));
+        var result = Validator<CreateMenuItemCommand>().Validate(command);
 
         Assert.Equal(isValid, result.IsValid);
     }
@@ -59,7 +59,8 @@ public class ValidatorTests
     [InlineData("   ")]
     public void Menu_item_name_is_required(string name)
     {
-        var result = Validator<CreateMenuItemCommand>().Validate(new CreateMenuItemCommand(name, Money.Usd(1m)));
+        var command = new CreateMenuItemCommand(name, Money.Usd(1m));
+        var result = Validator<CreateMenuItemCommand>().Validate(command);
 
         Assert.False(result.IsValid);
     }
@@ -73,7 +74,8 @@ public class ValidatorTests
     [InlineData(int.MaxValue, 100, false)]
     public void List_orders_paging_must_be_in_range(int page, int pageSize, bool isValid)
     {
-        var result = Validator<ListOrdersQuery>().Validate(new ListOrdersQuery(null, null, page, pageSize));
+        var query = new ListOrdersQuery(null, null, page, pageSize);
+        var result = Validator<ListOrdersQuery>().Validate(query);
 
         Assert.Equal(isValid, result.IsValid);
     }
@@ -81,7 +83,8 @@ public class ValidatorTests
     [Fact]
     public void List_orders_status_must_be_a_known_status()
     {
-        var result = Validator<ListOrdersQuery>().Validate(new ListOrdersQuery(null, (OrderStatus)42, 1, 20));
+        var query = new ListOrdersQuery(null, (OrderStatus)42, 1, 20);
+        var result = Validator<ListOrdersQuery>().Validate(query);
 
         Assert.Equal(["Status"], result.Errors.Select(e => e.PropertyName));
     }
@@ -99,10 +102,10 @@ public class ValidatorTests
     [InlineData(null, "10000000000.00", false)]
     public void Discount_has_exactly_one_of_rate_up_to_100_or_amount_and_the_amount_fits(string? rate, string? amount, bool isValid)
     {
-        Percentage? discountRate = rate is null ? null : new Percentage(decimal.Parse(rate, CultureInfo.InvariantCulture));
-        Money? discountAmount = amount is null ? null : Money.Usd(decimal.Parse(amount, CultureInfo.InvariantCulture));
-        var result = Validator<ApplyDiscountCommand>().Validate(
-            new ApplyDiscountCommand(Guid.NewGuid(), discountRate, discountAmount));
+        Percentage? discountRate = rate is null ? null : new Percentage(ParseDecimal(rate));
+        Money? discountAmount = amount is null ? null : Money.Usd(ParseDecimal(amount));
+        var command = new ApplyDiscountCommand(Guid.NewGuid(), discountRate, discountAmount);
+        var result = Validator<ApplyDiscountCommand>().Validate(command);
 
         Assert.Equal(isValid, result.IsValid);
     }
@@ -113,8 +116,8 @@ public class ValidatorTests
     [InlineData("1000", false)]
     public void Tip_rate_must_fit_the_percentage_column(string rate, bool isValid)
     {
-        var result = Validator<SetTipCommand>()
-            .Validate(new SetTipCommand(Guid.NewGuid(), new Percentage(decimal.Parse(rate, CultureInfo.InvariantCulture))));
+        var command = new SetTipCommand(Guid.NewGuid(), new Percentage(ParseDecimal(rate)));
+        var result = Validator<SetTipCommand>().Validate(command);
 
         Assert.Equal(isValid, result.IsValid);
     }
@@ -122,8 +125,8 @@ public class ValidatorTests
     [Fact]
     public void Payment_method_must_be_a_known_method()
     {
-        var result = Validator<SetPaymentMethodCommand>()
-            .Validate(new SetPaymentMethodCommand(Guid.NewGuid(), (PaymentMethod)42));
+        var command = new SetPaymentMethodCommand(Guid.NewGuid(), (PaymentMethod)42);
+        var result = Validator<SetPaymentMethodCommand>().Validate(command);
 
         Assert.Equal(["PaymentMethod"], result.Errors.Select(e => e.PropertyName));
     }
@@ -148,9 +151,11 @@ public class ValidatorTests
     public void Save_and_preview_split_check_the_shape_only(string shape, bool isValid)
     {
         var (orderId, parts) = SplitShape(shape);
+        var command = new SaveSplitCommand(orderId, parts);
+        var query = new PreviewSplitQuery(orderId, parts);
 
-        Assert.Equal(isValid, Validator<SaveSplitCommand>().Validate(new SaveSplitCommand(orderId, parts)).IsValid);
-        Assert.Equal(isValid, Validator<PreviewSplitQuery>().Validate(new PreviewSplitQuery(orderId, parts)).IsValid);
+        Assert.Equal(isValid, Validator<SaveSplitCommand>().Validate(command).IsValid);
+        Assert.Equal(isValid, Validator<PreviewSplitQuery>().Validate(query).IsValid);
     }
 
     private static (Guid OrderId, IReadOnlyList<IReadOnlyList<Guid>?>? Parts) SplitShape(string shape)
@@ -177,8 +182,8 @@ public class ValidatorTests
     [InlineData(int.MaxValue, true)]
     public void Changed_item_quantity_must_be_positive(int quantity, bool isValid)
     {
-        var result = Validator<ChangeOrderMenuItemQuantityCommand>()
-            .Validate(new ChangeOrderMenuItemQuantityCommand(Guid.NewGuid(), Guid.NewGuid(), quantity));
+        var command = new ChangeOrderMenuItemQuantityCommand(Guid.NewGuid(), Guid.NewGuid(), quantity);
+        var result = Validator<ChangeOrderMenuItemQuantityCommand>().Validate(command);
 
         Assert.Equal(isValid, result.IsValid);
     }
@@ -192,8 +197,12 @@ public class ValidatorTests
     [InlineData(int.MaxValue, false)]
     public void Even_split_is_between_1_and_20_parts(int parts, bool isValid)
     {
-        Assert.Equal(isValid, Validator<SplitOrderEvenlyQuery>().Validate(new SplitOrderEvenlyQuery(Guid.NewGuid(), parts)).IsValid);
+        var query = new SplitOrderEvenlyQuery(Guid.NewGuid(), parts);
+
+        Assert.Equal(isValid, Validator<SplitOrderEvenlyQuery>().Validate(query).IsValid);
     }
 
     private IValidator<T> Validator<T>() => _services.GetRequiredService<IValidator<T>>();
+
+    private static decimal ParseDecimal(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
 }

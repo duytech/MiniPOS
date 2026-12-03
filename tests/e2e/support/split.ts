@@ -107,6 +107,12 @@ export async function selectedLabel(select: Locator): Promise<string> {
   return select.evaluate((el) => ((el as HTMLSelectElement).selectedOptions[0]?.textContent ?? '').trim());
 }
 
+/** Text of the selected option of the item's "Part N" select. */
+export async function itemPartLabel(page: Page, name: string, allNames: string[]): Promise<string> {
+  const select = await itemPartSelect(page, name, allNames);
+  return selectedLabel(select);
+}
+
 export async function assignItem(page: Page, name: string, allNames: string[], part: number): Promise<void> {
   await (await itemPartSelect(page, name, allNames)).selectOption({ label: `Part ${part}` });
 }

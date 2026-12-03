@@ -84,7 +84,8 @@ describe('OrderDetail', () => {
     flushSplitReads(split);
   };
   const fail = (req: TestRequest, code: string, message = '') => {
-    req.flush(failed(code, message));
+    const response = failed(code, message);
+    req.flush(response);
     fixture.detectChanges();
   };
   const failHttp = (req: TestRequest, status: number) => {

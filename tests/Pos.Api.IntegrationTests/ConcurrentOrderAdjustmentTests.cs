@@ -89,8 +89,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlyOkOrConflict(results);
-        Assert.Equal(1 + accepted.Count(a => a == "add"), await StoredAsync<int>(
-            orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)"));
+        var storedQuantity = await StoredAsync<int>(
+            orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)");
+        Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         if (accepted.Contains(change))
         {
             var (column, expected) = change switch
@@ -144,8 +145,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlyOkOrConflict(results);
-        Assert.Equal(1 + accepted.Count(a => a == "add"), await StoredAsync<int>(
-            orderId, $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')"));
+        var storedQuantity = await StoredAsync<int>(
+            orderId, $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')");
+        Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         var storedItemIds = (await StoredItemIdsAsync(orderId)).Split(',');
         var expectedRemaining = removableItemIds.Select(id => id.ToString()).Except(accepted);
         Assert.Equal(
@@ -161,9 +163,11 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
     public async Task Item_removal_racing_a_fixed_discount_never_leaves_the_discount_above_the_subtotal()
     {
         var (orderId, _) = await OrderWithOneItemAsync();
-        await (await _client.AddItemAsync(orderId, await _client.CreateMenuItemAsync("Tea", 2.00m), 1)).AssertSuccessAsync();
-        var phoItemId = Guid.Parse(await StoredAsync<string>(
-            orderId, "(SELECT id::text FROM order_menu_items WHERE order_id = o.id AND unit_price = 9.50)"));
+        var teaId = await _client.CreateMenuItemAsync("Tea", 2.00m);
+        await (await _client.AddItemAsync(orderId, teaId, 1)).AssertSuccessAsync();
+        var storedPhoItemId = await StoredAsync<string>(
+            orderId, "(SELECT id::text FROM order_menu_items WHERE order_id = o.id AND unit_price = 9.50)");
+        var phoItemId = Guid.Parse(storedPhoItemId);
 
         var requests = Enumerable.Range(0, ConcurrentRequests).Select(_ => (Func<Task<(ErrorCode?, string)>>)(async () =>
             {
@@ -228,8 +232,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlyOkOrConflict(results);
-        Assert.Equal(1 + accepted.Count(a => a == "add"), await StoredAsync<int>(
-            orderId, $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')"));
+        var storedQuantity = await StoredAsync<int>(
+            orderId, $"(SELECT quantity FROM order_menu_items WHERE order_id = o.id AND menu_item_id = '{menuItemId}')");
+        Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         var expected = changedItemIds
             .Select(id => $"{id}:{(accepted.Contains(id.ToString()) ? 4 : 1)}")
             .Order(StringComparer.Ordinal);
@@ -247,8 +252,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
     {
         var (orderId, menuItemId) = await OrderWithOneItemAsync();
         await (await _client.AddItemAsync(orderId, menuItemId, 1)).AssertSuccessAsync();
-        var itemId = Guid.Parse(await StoredAsync<string>(
-            orderId, "(SELECT id::text FROM order_menu_items WHERE order_id = o.id)"));
+        var storedItemId = await StoredAsync<string>(
+            orderId, "(SELECT id::text FROM order_menu_items WHERE order_id = o.id)");
+        var itemId = Guid.Parse(storedItemId);
 
         var requests = Enumerable.Range(0, ConcurrentRequests).Select(_ => (Func<Task<(ErrorCode?, string)>>)(async () =>
             {
@@ -281,13 +287,13 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
     {
         var (orderId, _) = await OrderWithOneItemAsync();
 
-        var results = await OrderRace.RunAsync(factory.ConnectionString, orderId,
-            Enumerable.Range(0, ConcurrentRequests)
+        var pays = Enumerable.Range(0, ConcurrentRequests)
             .Select(_ => (Func<Task<(ErrorCode?, string)>>)(async () =>
             {
                 using var response = await _client.PayOrderAsync(orderId);
                 return (await response.OutcomeAsync(), "pay");
-            })));
+            }));
+        var results = await OrderRace.RunAsync(factory.ConnectionString, orderId, pays);
 
         var accepted = AssertOnlyOkOrConflict(results);
         Assert.Single(accepted);
@@ -303,7 +309,7 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
     {
         var (orderId, _) = await OrderWithOneItemAsync();
 
-        var results = await OrderRace.RunAsync(factory.ConnectionString, orderId, Enumerable.Range(0, ConcurrentRequests / 2)
+        var paysAndCancels = Enumerable.Range(0, ConcurrentRequests / 2)
             .SelectMany(_ => new Func<Task<(ErrorCode?, string)>>[]
             {
                 async () =>
@@ -316,7 +322,8 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
                     using var response = await _client.CancelOrderAsync(orderId);
                     return (await response.OutcomeAsync(), "Cancelled");
                 },
-            }));
+            });
+        var results = await OrderRace.RunAsync(factory.ConnectionString, orderId, paysAndCancels);
 
         var winner = Assert.Single(AssertOnlyOkOrConflict(results));
         Assert.All(results.Where(r => r.Item1 is not null), r => Assert.Equal(ErrorCode.ConcurrentChange, r.Item1));
@@ -345,8 +352,9 @@ public class ConcurrentOrderAdjustmentTests(PosApiFactory factory) : IClassFixtu
         var results = await ConcurrentlyAsync(requests);
 
         var accepted = AssertOnlySuccessConflictOrOrderNotOpen(results);
-        Assert.Equal(1 + accepted.Count(a => a == "add"), await StoredAsync<int>(
-            orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)"));
+        var storedQuantity = await StoredAsync<int>(
+            orderId, "(SELECT SUM(quantity)::int FROM order_menu_items WHERE order_id = o.id)");
+        Assert.Equal(1 + accepted.Count(a => a == "add"), storedQuantity);
         Assert.Equal(accepted.Contains("pay") ? "Paid" : "Open", await StoredAsync<string>(orderId, "status"));
         Assert.Equal(accepted.Contains("pay"), await StoredAsync<bool>(orderId, "paid_at IS NOT NULL"));
     }

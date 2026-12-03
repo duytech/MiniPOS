@@ -18,11 +18,13 @@ public class ListOrdersHandlerTests
         var order = act.NewOrder();
         var pho = OrderActions.Item("Pho", 7.70m);
         await act.AddItem(order, pho, 2); // 15.40
-        await act.AddItem(order, OrderActions.Item("Iced tea", 1.15m), 3); // 3.45
+        var icedTea = OrderActions.Item("Iced tea", 1.15m);
+        await act.AddItem(order, icedTea, 3); // 3.45
         await act.AddItem(order, pho, 1, "no onions"); // 7.70
         _orders.Add(order);
+        var query = new ListOrdersQuery(null, null, 1, 20);
 
-        var result = (await _handler.HandleAsync(new ListOrdersQuery(null, null, 1, 20), CancellationToken.None)).Data!;
+        var result = (await _handler.HandleAsync(query, CancellationToken.None)).Data!;
 
         var summary = Assert.Single(result.Items);
         Assert.Equal(Money.Usd(26.55m), summary.Total);
@@ -35,8 +37,9 @@ public class ListOrdersHandlerTests
     [Fact]
     public async Task Passes_status_parsed_search_and_paging_to_the_repository()
     {
-        var result = (await _handler.HandleAsync(
-            new ListOrdersQuery("  #12 ", OrderStatus.Paid, 3, 10), CancellationToken.None)).Data!;
+        var query = new ListOrdersQuery("  #12 ", OrderStatus.Paid, 3, 10);
+
+        var result = (await _handler.HandleAsync(query, CancellationToken.None)).Data!;
 
         Assert.Equal((OrderStatus.Paid, new OrderSearch("#12", 12), 3, 10), _orders.LastList);
         Assert.Equal(3, result.Page);

@@ -604,7 +604,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
         switch (change)
         {
             case "add-new-item":
-                return await _client.AddItemAsync(orderId, await _client.CreateMenuItemAsync("Tea", 1.50m), 1);
+                var teaId = await _client.CreateMenuItemAsync("Tea", 1.50m);
+                return await _client.AddItemAsync(orderId, teaId, 1);
             case "add-identical-item":
                 return await _client.AddItemAsync(orderId, items[0].MenuItemId, 1);
             case "remove-item":
@@ -687,7 +688,8 @@ public partial class SplitBillContractTests(PosApiFactory factory) : IClassFixtu
             await response.AssertSuccessAsync();
             var itemId = (await response.ReadDataAsync()).GetProperty("items").EnumerateArray()
                 .Single(l => l.GetProperty("menuItemId").GetGuid() == menuItemId).GetProperty("id").GetGuid();
-            items.Add(new OrderItemRef(itemId, menuItemId));
+            var item = new OrderItemRef(itemId, menuItemId);
+            items.Add(item);
         }
 
         return (orderId, [.. items]);

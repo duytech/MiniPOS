@@ -19,7 +19,9 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
 
-        var result = (await _act.AddItem(order, OrderActions.Item("Pho", 7.70m), 2)).Data!;
+        var pho = OrderActions.Item("Pho", 7.70m);
+
+        var result = (await _act.AddItem(order, pho, 2)).Data!;
 
         var item = Assert.Single(result.Items);
         Assert.Equal("Pho", item.Name);
@@ -44,8 +46,10 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
 
+        var command = new AddOrderItemCommand(order.Id, Guid.NewGuid(), 1, null);
+
         var result = await new AddOrderItemHandler(_act.Orders, _act.MenuItems, _act.Logger<AddOrderItemHandler>())
-            .HandleAsync(new AddOrderItemCommand(order.Id, Guid.NewGuid(), 1, null), CancellationToken.None);
+            .HandleAsync(command, CancellationToken.None);
 
         Assert.Equal(ErrorCode.MenuItemNotFound, result.Error!.Code);
         Assert.Equal(0, _act.Orders.SaveCount);

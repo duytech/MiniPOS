@@ -12,7 +12,7 @@ import {
   expectPartsMatch,
   getSplit,
   itemIdsOf,
-  itemPartSelect,
+  itemPartLabel,
   orderWithItems,
   payOrder,
   saveSplit,
@@ -67,7 +67,7 @@ test('builds a split on the detail page; preview and saved split equal the API',
   await expect(section).toBeVisible();
   expect(await selectedLabel(section.getByTestId('split-part-count'))).toBe('2');
   for (const name of names) {
-    expect(await selectedLabel(await itemPartSelect(page, name, names)), `${name} starts unassigned`).toBe('Unassigned');
+    expect(await itemPartLabel(page, name, names), `${name} starts unassigned`).toBe('Unassigned');
   }
 
   await assignItem(page, names[0], names, 1);
@@ -94,7 +94,8 @@ test('builds a split on the detail page; preview and saved split equal the API',
   expect(split!.parts.map((p) => sorted(p.itemIds))).toEqual([[a], [b]]);
   await expectPartsMatch(page, split!);
   // The split section sits outside the order summary: the order's own amounts are still found once each.
-  await expectDetailMatchesApi(page, await getOrder(request, orderId));
+  const latestOrder = await getOrder(request, orderId);
+  await expectDetailMatchesApi(page, latestOrder);
 });
 
 test('a saved split fills the builder after a reload', async ({ page, request }, testInfo) => {
@@ -124,9 +125,9 @@ test('a saved split fills the builder after a reload', async ({ page, request },
   // R13: saved split -> builder filled from it, part count = its number of parts.
   const section = splitSection(page);
   expect(await selectedLabel(section.getByTestId('split-part-count'))).toBe('3');
-  expect(await selectedLabel(await itemPartSelect(page, names[0], names))).toBe('Part 3');
-  expect(await selectedLabel(await itemPartSelect(page, names[1], names))).toBe('Part 1');
-  expect(await selectedLabel(await itemPartSelect(page, names[2], names))).toBe('Part 2');
+  expect(await itemPartLabel(page, names[0], names)).toBe('Part 3');
+  expect(await itemPartLabel(page, names[1], names)).toBe('Part 1');
+  expect(await itemPartLabel(page, names[2], names)).toBe('Part 2');
   await expectPartsMatch(page, split!);
 });
 
@@ -138,7 +139,7 @@ test('removing an item clears the saved split and keeps the other assignments', 
   await saveSplit(request, orderId, [[a], [b, c]]);
   await openDetail(page, orderId);
   const section = splitSection(page);
-  expect(await selectedLabel(await itemPartSelect(page, names[2], names))).toBe('Part 2');
+  expect(await itemPartLabel(page, names[2], names)).toBe('Part 2');
   await expect(section.getByTestId('split-message')).toHaveCount(0);
 
   await page.getByRole('button', { name: `Remove ${names[2]}`, exact: true }).click();
@@ -146,8 +147,9 @@ test('removing an item clears the saved split and keeps the other assignments', 
   // R14: the cleared message; the draft keeps the remaining items' parts and drops the removed item.
   await expect(section.getByTestId('split-message')).toHaveText(CLEARED_MESSAGE);
   await expect(section.getByTestId('split-item-part')).toHaveCount(2);
-  expect(await selectedLabel(await itemPartSelect(page, names[0], names.slice(0, 2)))).toBe('Part 1');
-  expect(await selectedLabel(await itemPartSelect(page, names[1], names.slice(0, 2)))).toBe('Part 2');
+  const remainingNames = names.slice(0, 2);
+  expect(await itemPartLabel(page, names[0], remainingNames)).toBe('Part 1');
+  expect(await itemPartLabel(page, names[1], remainingNames)).toBe('Part 2');
   expect(await getSplit(request, orderId), 'R5: removing an item clears the saved split').toBeNull();
 });
 

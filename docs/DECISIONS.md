@@ -479,3 +479,13 @@ Important design decisions: what, why, when. Newest first.
   `Can`.
 - **Why:** the owner's choice: those names read clearly. Methods keep a verb so rule 1 still holds. Existing code
   follows the stricter old form, so nothing changes in code.
+
+## 2026-12-03: Coding standards rule 5: a call with two or more arguments is a long call (#186)
+- **What:** a call (constructor included) passed as an argument is long when it has two or more arguments, besides
+  spanning lines or nesting two levels deep; it goes into a named variable first. `new XxxCommand(..)` passed to
+  `HandleAsync`/`Validate` is named too. Stay inline: calls with zero or one argument, a one-line LINQ chain passed to a
+  DTO factory, one one-line call passed straight to a test assertion when none of its own arguments is long, and RxJS
+  operators inside `pipe(...)`. Existing code in `src/`, `web/` and `tests/` now follows it.
+- **Why:** the owner's choice: a call that takes several arguments inside another call's argument list is hard to read,
+  and a fixed count is a check every reader applies the same way. Assertions keep one call inline because the expected
+  and actual values read side by side; splitting them doubles the test without making it clearer.
