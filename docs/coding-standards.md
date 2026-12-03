@@ -123,9 +123,13 @@ interpolation, or inside a tuple, object or array literal, counts too: `return (
 names the outcome first. Nor is the result an operand of any operator, casts and the null-forgiving `!` included:
 `(int)(await x)!`, `(await x) as T`, `await x is null`, `await x == y`.
 
-Stay inline: `await x;` as a statement, `var y = await x;` and `using var y = await x;`, `return await x;`, a
-switch-expression or `?:` arm (`"Paid" => await ...`), and `if (await IsReadyAsync())`. The body of a lambda follows
-this rule on its own.
+Stay inline: `await x;` as a statement, `var y = await x;`, `using var y = await x;` and a reassignment
+`y = await x;`, `return await x;`, a switch-expression or `?:` arm (`"Paid" => await ...`), and an `if` or `while`
+condition (`if (await IsReadyAsync())`, `while (await reader.ReadAsync())`). The body of a lambda follows this rule
+on its own.
+
+When an `await` moves out of `&&`, `||` or `??`, it must still run only when needed: put it in a `?:` arm or an `if`,
+not in a variable before the expression, which would always run it.
 
 | Do | Don't |
 |----|-------|
@@ -134,3 +138,4 @@ this rule on its own.
 | `const partCount = await selectedLabel(partCountSelect);`<br>`expect(partCount).toBe('2');` | `expect(await selectedLabel(partCountSelect)).toBe('2');` |
 | `var blockedCount = await countBlocked.ExecuteScalarAsync();`<br>`var isEveryRequestBlocked = (int)blockedCount! == running.Count;` | `var isEveryRequestBlocked = (int)(await countBlocked.ExecuteScalarAsync())! == running.Count;` |
 | `var error = await validators.FirstErrorAsync(command, cancellationToken);`<br>`if (error is not null)` | `if (await validators.FirstErrorAsync(command, cancellationToken) is { } error)` |
+| `var menuItem = cached is not null ? cached : await repository.GetAsync(id, cancellationToken);` | `var menuItem = cached ?? await repository.GetAsync(id, cancellationToken);`<br>or, always loading: `var loaded = await repository.GetAsync(id, cancellationToken);`<br>`var menuItem = cached ?? loaded;` |

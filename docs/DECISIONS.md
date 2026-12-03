@@ -516,3 +516,12 @@ Important design decisions: what, why, when. Newest first.
   follow it.
 - **Why:** the owner's choice: a line like `(int)(await x)! == count` mixes an async step, a null assertion, a cast and
   a comparison; one rule with no operator exceptions is simpler to apply than a list of allowed ones.
+
+## 2026-12-03: Coding standards rule 8: while conditions, reassignment, short-circuit operators (#194)
+- **What:** `while (await reader.ReadAsync())` stays inline, like `if (await IsReadyAsync())`. Only the bare condition:
+  `while (!await x)` and `while (await x == y)` still name the result first (operator operand, #192). A plain
+  reassignment `y = await x;` stays inline too (compound `+=` etc. do not). An `await` moved out of `&&`, `||` or `??`
+  goes into a `?:` arm or an `if`, so it still runs only when needed.
+- **Why:** the owner's choice: a variable for a `while` condition would need the `await` written twice, before the
+  loop and again at the end of its body; a reassignment is one step per line like `var y = await x;`; naming the
+  result before `&&`, `||` or `??` would change behavior by always running the call.
