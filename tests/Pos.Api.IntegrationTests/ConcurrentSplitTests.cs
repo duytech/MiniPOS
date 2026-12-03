@@ -55,7 +55,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
         var newMenuItemIds = new List<Guid>();
         for (var i = 0; i < ConcurrentRequests; i++)
         {
-            newMenuItemIds.Add(await _client.CreateMenuItemAsync($"Extra {i}", 2.00m));
+            var newMenuItemId = await _client.CreateMenuItemAsync($"Extra {i}", 2.00m);
+            newMenuItemIds.Add(newMenuItemId);
         }
 
         object[] bodies = [ApiClient.SplitBody([l[0], l[1]], [l[2], l[3]]), ApiClient.SplitBody([l[0]], [l[1], l[2], l[3]])];
@@ -77,16 +78,17 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
 
         Assert.Single(AssertOnly(results, null, ErrorCode.ConcurrentChange, ErrorCode.DataConflict));
         var acceptedAdds = results.Count(r => r is (null, "add"));
-        Assert.Equal(4 + acceptedAdds, await StoredAsync<int>(
-            orderId, "(SELECT COUNT(*)::int FROM order_menu_items WHERE order_id = o.id)"));
+        var storedItemCount = await StoredAsync<int>(
+            orderId, "(SELECT COUNT(*)::int FROM order_menu_items WHERE order_id = o.id)");
+        Assert.Equal(4 + acceptedAdds, storedItemCount);
         var storedSplitItems = await StoredAsync<string>(orderId,
             "(SELECT COALESCE(string_agg(spl.order_menu_item_id::text, ',' ORDER BY spl.order_menu_item_id::text COLLATE \"C\"), '') " +
             "FROM order_split_parts sp JOIN order_split_part_menu_items spl ON spl.part_id = sp.id WHERE sp.order_id = o.id)");
         if (storedSplitItems.Length > 0)
         {
-            Assert.Equal(await StoredAsync<string>(orderId,
-                "(SELECT string_agg(id::text, ',' ORDER BY id::text COLLATE \"C\") FROM order_menu_items WHERE order_id = o.id)"),
-                storedSplitItems);
+            var storedOrderItems = await StoredAsync<string>(orderId,
+                "(SELECT string_agg(id::text, ',' ORDER BY id::text COLLATE \"C\") FROM order_menu_items WHERE order_id = o.id)");
+            Assert.Equal(storedOrderItems, storedSplitItems);
         }
     }
 
@@ -99,7 +101,8 @@ public class ConcurrentSplitTests(PosApiFactory factory) : IClassFixture<PosApiF
     public async Task Parallel_deletes_and_puts_leave_a_consistent_split()
     {
         var (orderId, l) = await OrderWithLinesAsync(3);
-        await (await _client.SaveSplitAsync(orderId, ApiClient.SplitBody([l[0]], [l[1], l[2]]))).AssertSuccessAsync();
+        var firstSplit = ApiClient.SplitBody([l[0]], [l[1], l[2]]);
+        await (await _client.SaveSplitAsync(orderId, firstSplit)).AssertSuccessAsync();
         IEnumerable<Guid>[] putParts = [[l[2]], [l[0], l[1]]];
 
         var requests = Enumerable.Range(0, ConcurrentRequests / 2).SelectMany(_ => new Func<Task<(ErrorCode?, string)>>[]

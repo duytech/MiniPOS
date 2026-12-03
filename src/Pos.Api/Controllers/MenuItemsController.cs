@@ -16,8 +16,11 @@ public sealed class MenuItemsController : ControllerBase
     public async Task<Result<MenuItemDto>> Create(
         CreateMenuItemRequest request,
         [FromServices] ICommandHandler<CreateMenuItemCommand, MenuItemDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new CreateMenuItemCommand(request.Name, request.Price!.Value), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateMenuItemCommand(request.Name, request.Price!.Value);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<Result<MenuItemDto>> Get(

@@ -34,21 +34,27 @@ describe('api-error', () => {
 
   it('shows the message of a broken rule only', () => {
     for (const code of ['OrderNotOpen', 'ItemNotOnOrder', 'DiscountExceedsSubtotal', 'ItemQuantityTooLarge', 'InvalidSplit']) {
-      expect(getErrorMessage(new ApiError(code, 'Why.'))).toBe('Why.');
+      const ruleError = new ApiError(code, 'Why.');
+      expect(getErrorMessage(ruleError)).toBe('Why.');
     }
     for (const code of ['ValidationFailed', 'OrderNotFound', 'ConcurrentChange', 'SomethingNew']) {
-      expect(getErrorMessage(new ApiError(code, 'Why.'))).toBe(GENERIC_ERROR);
+      const otherError = new ApiError(code, 'Why.');
+      expect(getErrorMessage(otherError)).toBe(GENERIC_ERROR);
     }
     expect(getErrorMessage(new HttpErrorResponse({ status: 500 }))).toBe(GENERIC_ERROR);
   });
 
   it('tells not found and conflict apart', () => {
-    expect(isNotFound(new ApiError('SplitNotFound', ''))).toBe(true);
-    expect(isNotFound(new ApiError('ConcurrentChange', ''))).toBe(false);
+    const splitNotFound = new ApiError('SplitNotFound', '');
+    const concurrentChange = new ApiError('ConcurrentChange', '');
+    const dataConflict = new ApiError('DataConflict', '');
+
+    expect(isNotFound(splitNotFound)).toBe(true);
+    expect(isNotFound(concurrentChange)).toBe(false);
     expect(isNotFound(new HttpErrorResponse({ status: 404 }))).toBe(true);
     expect(isNotFound(new HttpErrorResponse({ status: 500 }))).toBe(false);
-    expect(isConflict(new ApiError('ConcurrentChange', ''))).toBe(true);
-    expect(isConflict(new ApiError('DataConflict', ''))).toBe(true);
+    expect(isConflict(concurrentChange)).toBe(true);
+    expect(isConflict(dataConflict)).toBe(true);
     expect(isConflict(new HttpErrorResponse({ status: 409 }))).toBe(false);
   });
 });

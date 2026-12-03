@@ -50,7 +50,8 @@ type Reducer = (state: SplitState) => SplitState;
 
 /** Keeps the assignments of items still on the order (if their part still exists); new items start unassigned. */
 function reconcile(order: Order, draft: Draft): Draft {
-  const partCount = Math.min(draft.partCount, Math.max(MIN_PARTS, order.items.length));
+  const maxPartCount = Math.max(MIN_PARTS, order.items.length);
+  const partCount = Math.min(draft.partCount, maxPartCount);
   const assignments: Record<string, number | null> = {};
   for (const item of order.items) {
     const part = draft.assignments[item.id] ?? null;
@@ -235,7 +236,8 @@ export class OrderSplitSection {
 
   /** A response only lands if the draft it was asked for is still the one on screen. */
   private preview(order: Order, draft: Draft): Observable<Reducer> {
-    return this.api.previewSplit(order.id, buildSaveRequest(order, draft)).pipe(
+    const request = buildSaveRequest(order, draft);
+    return this.api.previewSplit(order.id, request).pipe(
       map(
         (split): Reducer =>
           (state) => (state.draft === draft ? { ...state, parts: split, isPreviewing: false, error: null } : state),
@@ -257,7 +259,8 @@ export class OrderSplitSection {
       if (order.status !== 'Open') {
         return EMPTY;
       }
-      return this.api.saveSplit(order.id, buildSaveRequest(order, draft)).pipe(
+      const request = buildSaveRequest(order, draft);
+      return this.api.saveSplit(order.id, request).pipe(
         map(
           (split): Reducer =>
             (state) => ({

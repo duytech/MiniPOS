@@ -55,46 +55,66 @@ internal sealed class OrderActions
     public Task<Result<OrderDto>> AddItem(Order order, MenuItem menuItem, int quantity, string? notes = null)
     {
         MenuItems.MenuItems.TryAdd(menuItem.Id, menuItem);
+        var command = new AddOrderItemCommand(order.Id, menuItem.Id, quantity, notes);
         return new AddOrderItemHandler(Orders, MenuItems, Logger<AddOrderItemHandler>())
-            .HandleAsync(new AddOrderItemCommand(order.Id, menuItem.Id, quantity, notes), CancellationToken.None);
+            .HandleAsync(command, CancellationToken.None);
     }
 
     /// <summary>Adds a new item of a new menu item and returns its id.</summary>
     public async Task<Guid> AddPricedItem(Order order, decimal price, int quantity = 1)
     {
-        var added = await AddItem(order, Item($"Item {order.Items.Count}", price), quantity);
+        var menuItem = Item($"Item {order.Items.Count}", price);
+        var added = await AddItem(order, menuItem, quantity);
         return added.Data!.Items[^1].Id;
     }
 
-    public Task<Result<OrderDto>> RemoveItem(Order order, Guid itemId) =>
-        new RemoveOrderMenuItemHandler(Orders, Logger<RemoveOrderMenuItemHandler>())
-            .HandleAsync(new RemoveOrderMenuItemCommand(order.Id, itemId), CancellationToken.None);
+    public Task<Result<OrderDto>> RemoveItem(Order order, Guid itemId)
+    {
+        var command = new RemoveOrderMenuItemCommand(order.Id, itemId);
+        return new RemoveOrderMenuItemHandler(Orders, Logger<RemoveOrderMenuItemHandler>())
+            .HandleAsync(command, CancellationToken.None);
+    }
 
-    public Task<Result<OrderDto>> ChangeQuantity(Order order, Guid itemId, int quantity) =>
-        new ChangeOrderMenuItemQuantityHandler(Orders, Logger<ChangeOrderMenuItemQuantityHandler>())
-            .HandleAsync(new ChangeOrderMenuItemQuantityCommand(order.Id, itemId, quantity), CancellationToken.None);
+    public Task<Result<OrderDto>> ChangeQuantity(Order order, Guid itemId, int quantity)
+    {
+        var command = new ChangeOrderMenuItemQuantityCommand(order.Id, itemId, quantity);
+        return new ChangeOrderMenuItemQuantityHandler(Orders, Logger<ChangeOrderMenuItemQuantityHandler>())
+            .HandleAsync(command, CancellationToken.None);
+    }
 
-    public Task<Result<OrderDto>> ApplyPercentDiscount(Order order, decimal percent) =>
-        new ApplyDiscountHandler(Orders, Logger<ApplyDiscountHandler>())
-            .HandleAsync(new ApplyDiscountCommand(order.Id, new Percentage(percent), null), CancellationToken.None);
+    public Task<Result<OrderDto>> ApplyPercentDiscount(Order order, decimal percent)
+    {
+        var command = new ApplyDiscountCommand(order.Id, new Percentage(percent), null);
+        return new ApplyDiscountHandler(Orders, Logger<ApplyDiscountHandler>())
+            .HandleAsync(command, CancellationToken.None);
+    }
 
-    public Task<Result<OrderDto>> ApplyFixedDiscount(Order order, decimal amount) =>
-        new ApplyDiscountHandler(Orders, Logger<ApplyDiscountHandler>())
-            .HandleAsync(new ApplyDiscountCommand(order.Id, null, Money.Usd(amount)), CancellationToken.None);
+    public Task<Result<OrderDto>> ApplyFixedDiscount(Order order, decimal amount)
+    {
+        var command = new ApplyDiscountCommand(order.Id, null, Money.Usd(amount));
+        return new ApplyDiscountHandler(Orders, Logger<ApplyDiscountHandler>())
+            .HandleAsync(command, CancellationToken.None);
+    }
 
     public Task<Result<OrderDto>> RemoveDiscount(Order order) =>
         new RemoveDiscountHandler(Orders, Logger<RemoveDiscountHandler>()).HandleAsync(new RemoveDiscountCommand(order.Id), CancellationToken.None);
 
-    public Task<Result<OrderDto>> SetTip(Order order, decimal percent) =>
-        new SetTipHandler(Orders, Logger<SetTipHandler>())
-            .HandleAsync(new SetTipCommand(order.Id, new Percentage(percent)), CancellationToken.None);
+    public Task<Result<OrderDto>> SetTip(Order order, decimal percent)
+    {
+        var command = new SetTipCommand(order.Id, new Percentage(percent));
+        return new SetTipHandler(Orders, Logger<SetTipHandler>())
+            .HandleAsync(command, CancellationToken.None);
+    }
 
     public Task<Result<OrderDto>> RemoveTip(Order order) =>
         new RemoveTipHandler(Orders, Logger<RemoveTipHandler>()).HandleAsync(new RemoveTipCommand(order.Id), CancellationToken.None);
 
-    public Task<Result<OrderDto>> SetPaymentMethod(Order order, PaymentMethod paymentMethod) =>
-        new SetPaymentMethodHandler(Orders, Logger<SetPaymentMethodHandler>())
-            .HandleAsync(new SetPaymentMethodCommand(order.Id, paymentMethod), CancellationToken.None);
+    public Task<Result<OrderDto>> SetPaymentMethod(Order order, PaymentMethod paymentMethod)
+    {
+        var command = new SetPaymentMethodCommand(order.Id, paymentMethod);
+        return new SetPaymentMethodHandler(Orders, Logger<SetPaymentMethodHandler>())
+            .HandleAsync(command, CancellationToken.None);
+    }
 
     /// <summary>Pays or cancels the order at <paramref name="at"/> (the fake clock's time when null).</summary>
     public Task<Result<OrderDto>> Close(Order order, OrderStatus status, DateTimeOffset? at = null)
@@ -114,11 +134,17 @@ internal sealed class OrderActions
         };
     }
 
-    public Task<Result<OrderSplitDto>> PreviewSplit(Order order, params Guid[][] parts) =>
-        new PreviewSplitHandler(Orders).HandleAsync(new PreviewSplitQuery(order.Id, parts), CancellationToken.None);
+    public Task<Result<OrderSplitDto>> PreviewSplit(Order order, params Guid[][] parts)
+    {
+        var query = new PreviewSplitQuery(order.Id, parts);
+        return new PreviewSplitHandler(Orders).HandleAsync(query, CancellationToken.None);
+    }
 
-    public Task<Result<OrderSplitDto>> SaveSplit(Order order, params Guid[][] parts) =>
-        new SaveSplitHandler(Orders, Logger<SaveSplitHandler>()).HandleAsync(new SaveSplitCommand(order.Id, parts), CancellationToken.None);
+    public Task<Result<OrderSplitDto>> SaveSplit(Order order, params Guid[][] parts)
+    {
+        var command = new SaveSplitCommand(order.Id, parts);
+        return new SaveSplitHandler(Orders, Logger<SaveSplitHandler>()).HandleAsync(command, CancellationToken.None);
+    }
 
     public Task<Result<bool?>> RemoveSplit(Order order) =>
         new RemoveSplitHandler(Orders, Logger<RemoveSplitHandler>()).HandleAsync(new RemoveSplitCommand(order.Id), CancellationToken.None);

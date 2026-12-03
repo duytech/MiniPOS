@@ -21,7 +21,8 @@ export function shownCents(text: string | null): number {
   const match = MONEY_TEXT.exec(trimmed);
   expect(match, `"${trimmed}" is shown as $x.xx`).not.toBeNull();
   const [, dollars, cents] = match as RegExpExecArray;
-  return Number(dollars.replaceAll(',', '')) * 100 + Number(cents);
+  const wholeDollars = dollars.replaceAll(',', '');
+  return Number(wholeDollars) * 100 + Number(cents);
 }
 
 export function isPhone(page: Page): boolean {

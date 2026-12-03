@@ -43,8 +43,11 @@ public sealed class OrdersController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] OrderStatus? status = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20) =>
-        await handler.HandleAsync(new ListOrdersQuery(search, status, page, pageSize), cancellationToken);
+        [FromQuery] int pageSize = 20)
+    {
+        var query = new ListOrdersQuery(search, status, page, pageSize);
+        return await handler.HandleAsync(query, cancellationToken);
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<Result<OrderDto>> Get(
@@ -59,8 +62,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         [FromQuery, BindRequired] int parts,
         [FromServices] IQueryHandler<SplitOrderEvenlyQuery, IReadOnlyList<SplitPartDto>> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new SplitOrderEvenlyQuery(id, parts), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var query = new SplitOrderEvenlyQuery(id, parts);
+        return await handler.HandleAsync(query, cancellationToken);
+    }
 
     /// <summary>The saved split by item, priced with the current order; works in any status.</summary>
     [HttpGet("{id:guid}/split")]
@@ -79,8 +85,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         SaveSplitRequest request,
         [FromServices] ICommandHandler<SaveSplitCommand, OrderSplitDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new SaveSplitCommand(id, request.Parts?.Select(p => p?.ItemIds).ToList()), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new SaveSplitCommand(id, request.Parts?.Select(p => p?.ItemIds).ToList());
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     /// <summary>Prices a split by item like <see cref="SaveSplit"/> without saving anything.</summary>
     [HttpPost("{id:guid}/split/preview")]
@@ -88,8 +97,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         SaveSplitRequest request,
         [FromServices] IQueryHandler<PreviewSplitQuery, OrderSplitDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new PreviewSplitQuery(id, request.Parts?.Select(p => p?.ItemIds).ToList()), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var query = new PreviewSplitQuery(id, request.Parts?.Select(p => p?.ItemIds).ToList());
+        return await handler.HandleAsync(query, cancellationToken);
+    }
 
     /// <summary>Removes the saved split: fails on a missing order, no saved split, or an order that is not open.</summary>
     [HttpDelete("{id:guid}/split")]
@@ -104,10 +116,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         AddOrderItemRequest request,
         [FromServices] ICommandHandler<AddOrderItemCommand, OrderDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(
-            new AddOrderItemCommand(id, request.MenuItemId!.Value, request.Quantity!.Value, request.Notes),
-            cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new AddOrderItemCommand(id, request.MenuItemId!.Value, request.Quantity!.Value, request.Notes);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     /// <summary>Removes an item. Fails when a fixed discount is larger than the new subtotal.</summary>
     [HttpDelete("{id:guid}/items/{itemId:guid}")]
@@ -115,8 +128,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         Guid itemId,
         [FromServices] ICommandHandler<RemoveOrderMenuItemCommand, OrderDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new RemoveOrderMenuItemCommand(id, itemId), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new RemoveOrderMenuItemCommand(id, itemId);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     /// <summary>
     /// Sets an item's quantity (at least 1). Fails when a fixed discount is larger than the new subtotal.
@@ -127,18 +143,22 @@ public sealed class OrdersController : ControllerBase
         Guid itemId,
         ChangeItemQuantityRequest request,
         [FromServices] ICommandHandler<ChangeOrderMenuItemQuantityCommand, OrderDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(
-            new ChangeOrderMenuItemQuantityCommand(id, itemId, request.Quantity!.Value),
-            cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new ChangeOrderMenuItemQuantityCommand(id, itemId, request.Quantity!.Value);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     [HttpPut("{id:guid}/discount")]
     public async Task<Result<OrderDto>> ApplyDiscount(
         Guid id,
         ApplyDiscountRequest request,
         [FromServices] ICommandHandler<ApplyDiscountCommand, OrderDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new ApplyDiscountCommand(id, request.Rate, request.Amount), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new ApplyDiscountCommand(id, request.Rate, request.Amount);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     [HttpDelete("{id:guid}/discount")]
     public async Task<Result<OrderDto>> RemoveDiscount(
@@ -152,8 +172,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         SetTipRequest request,
         [FromServices] ICommandHandler<SetTipCommand, OrderDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new SetTipCommand(id, request.Rate!.Value), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new SetTipCommand(id, request.Rate!.Value);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     [HttpDelete("{id:guid}/tip")]
     public async Task<Result<OrderDto>> RemoveTip(
@@ -167,8 +190,11 @@ public sealed class OrdersController : ControllerBase
         Guid id,
         SetPaymentMethodRequest request,
         [FromServices] ICommandHandler<SetPaymentMethodCommand, OrderDto> handler,
-        CancellationToken cancellationToken) =>
-        await handler.HandleAsync(new SetPaymentMethodCommand(id, request.PaymentMethod!.Value), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var command = new SetPaymentMethodCommand(id, request.PaymentMethod!.Value);
+        return await handler.HandleAsync(command, cancellationToken);
+    }
 
     [HttpPost("{id:guid}/pay")]
     public async Task<Result<OrderDto>> Pay(

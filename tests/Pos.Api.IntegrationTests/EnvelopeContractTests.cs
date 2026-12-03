@@ -34,7 +34,8 @@ public class EnvelopeContractTests(PosApiFactory factory) : IClassFixture<PosApi
         await (await _client.AddItemAsync(orderId, pho, 1)).AssertSuccessAsync();
         var order = await (await _client.AddItemAsync(orderId, tea, 1)).ReadDataAsync();
         var itemIds = order.GetProperty("items").EnumerateArray().Select(l => l.GetProperty("id").GetGuid()).ToArray();
-        await (await _client.SaveSplitAsync(orderId, ApiClient.SplitBody([itemIds[0]], [itemIds[1]]))).AssertSuccessAsync();
+        var split = ApiClient.SplitBody([itemIds[0]], [itemIds[1]]);
+        await (await _client.SaveSplitAsync(orderId, split)).AssertSuccessAsync();
 
         var response = await _client.RemoveSplitAsync(orderId);
 
@@ -85,8 +86,8 @@ public class EnvelopeContractTests(PosApiFactory factory) : IClassFixture<PosApi
     {
         var orderId = await _client.CreateOrderAsync();
 
-        var response = await _client.PutAsync(
-            $"/api/orders/{orderId}/tip", new StringContent("""{ "rate": """, Encoding.UTF8, "application/json"));
+        using var brokenJson = new StringContent("""{ "rate": """, Encoding.UTF8, "application/json");
+        var response = await _client.PutAsync($"/api/orders/{orderId}/tip", brokenJson);
 
         await response.AssertErrorAsync(ErrorCode.ValidationFailed);
         var body = await response.ReadJsonAsync();

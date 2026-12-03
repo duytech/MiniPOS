@@ -128,7 +128,8 @@ public class OrderSplitTests
             order.TipRate = new Percentage(18m);
         }
 
-        var parts = OrderSplitting.Split(order, [Part(l[0], l[2]), Part(l[1]), Part(l[3], l[4])]).Data!;
+        Guid[][] itemIdsPerPart = [Part(l[0], l[2]), Part(l[1]), Part(l[3], l[4])];
+        var parts = OrderSplitting.Split(order, itemIdsPerPart).Data!;
 
         var totals = OrderPricing.CalculateTotals(order);
         Money Sum(Func<SplitPart, Money> amount) => parts.Aggregate(Money.Usd(0m), (sum, p) => sum + amount(p));
@@ -151,7 +152,9 @@ public class OrderSplitTests
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 4.17m);
 
-        var error = OrderSplitting.Split(order, [Part(l[0], l[1])]).Error!;
+        Guid[][] itemIdsPerPart = [Part(l[0], l[1])];
+
+        var error = OrderSplitting.Split(order, itemIdsPerPart).Error!;
 
         Assert.Equal("A split needs at least two parts.", error.Message);
     }
@@ -171,7 +174,9 @@ public class OrderSplitTests
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 4.17m);
 
-        Assert.Equal(ErrorCode.InvalidSplit, OrderSplitting.Split(order, [Part(l[0], l[1]), Part(l[1])]).Error!.Code);
+        Guid[][] itemIdsPerPart = [Part(l[0], l[1]), Part(l[1])];
+
+        Assert.Equal(ErrorCode.InvalidSplit, OrderSplitting.Split(order, itemIdsPerPart).Error!.Code);
     }
 
     [Fact]

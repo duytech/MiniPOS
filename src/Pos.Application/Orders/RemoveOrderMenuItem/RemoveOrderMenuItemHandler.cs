@@ -37,7 +37,8 @@ public sealed class RemoveOrderMenuItemHandler(IOrderRepository orders, ILogger<
         var discount = order.DiscountAmount ?? Money.Zero(order.Currency);
         if (!OrderRules.CanFitFixedDiscount(discount, newSubtotal))
         {
-            return Result.Fail<OrderDto>(OrderErrors.DiscountExceedsNewSubtotal("Removing the item", discount, newSubtotal));
+            var error = OrderErrors.DiscountExceedsNewSubtotal("Removing the item", discount, newSubtotal);
+            return Result.Fail<OrderDto>(error);
         }
 
         order.Items.Remove(item);

@@ -165,7 +165,8 @@ describe('OrdersList', () => {
   });
 
   it('pages with Next and goes back to page 1 when a filter changes', () => {
-    loadFirstPage(page([order()], 45));
+    const firstPage = page([order()], 45);
+    loadFirstPage(firstPage);
     expect(el('range')?.textContent).toContain('of 45');
 
     (el('next') as HTMLButtonElement).click();

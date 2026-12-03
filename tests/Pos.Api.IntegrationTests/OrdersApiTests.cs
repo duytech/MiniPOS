@@ -157,8 +157,8 @@ public class OrdersApiTests(PosApiFactory factory) : IClassFixture<PosApiFactory
     [InlineData("""{ "name": "Tea", "price": "1.00" }""")]
     public async Task Invalid_menu_item_is_invalid(string body)
     {
-        var response = await _client.PostAsync(
-            "/api/menu-items", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        var response = await _client.PostAsync("/api/menu-items", content);
 
         await response.AssertErrorAsync(ErrorCode.ValidationFailed);
     }

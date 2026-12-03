@@ -29,9 +29,10 @@ function quantityOf(i: number): number {
 }
 
 async function createBigOrder(api: APIRequestContext, stamp: string): Promise<string> {
-  const items = await Promise.all(
-    Array.from({ length: ITEMS }, (_, i) => createMenuItem(api, `Bulk ${stamp} item ${i + 1}`, priceOf(i))),
+  const creates = Array.from({ length: ITEMS }, (_, i) =>
+    createMenuItem(api, `Bulk ${stamp} item ${i + 1}`, priceOf(i)),
   );
+  const items = await Promise.all(creates);
   const orderId = await createOrder(api);
   // Sequential: parallel adds to one order may legitimately conflict.
   for (const [i, item] of items.entries()) {

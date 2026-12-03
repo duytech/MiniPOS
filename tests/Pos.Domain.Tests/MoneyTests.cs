@@ -30,7 +30,9 @@ public class MoneyTests
     [InlineData("0", "0.00")]
     public void RoundDownToCent_rounds_down_to_whole_cents(string amount, string expected)
     {
-        var rounded = Money.RoundDownToCent(decimal.Parse(amount, CultureInfo.InvariantCulture), Currency.USD);
+        var value = decimal.Parse(amount, CultureInfo.InvariantCulture);
+
+        var rounded = Money.RoundDownToCent(value, Currency.USD);
 
         Assert.Equal(expected, rounded.Amount.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(Currency.USD, rounded.Currency);
@@ -44,7 +46,9 @@ public class MoneyTests
     [InlineData("2.5", "2.50")]
     public void RoundToNearestCent_rounds_half_a_cent_away_from_zero(string amount, string expected)
     {
-        var rounded = Money.RoundToNearestCent(decimal.Parse(amount, CultureInfo.InvariantCulture), Currency.USD);
+        var value = decimal.Parse(amount, CultureInfo.InvariantCulture);
+
+        var rounded = Money.RoundToNearestCent(value, Currency.USD);
 
         Assert.Equal(expected, rounded.Amount.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(Currency.USD, rounded.Currency);

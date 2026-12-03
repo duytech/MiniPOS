@@ -123,6 +123,7 @@ test.describe('slow network', () => {
 
     await changed;
     await expect(page.locator(RELOAD_INDICATOR)).toHaveCount(0, { timeout: 10_000 });
-    await expectDetailMatchesApi(page, await getOrder(request, orderId));
+    const latestOrder = await getOrder(request, orderId);
+    await expectDetailMatchesApi(page, latestOrder);
   });
 });

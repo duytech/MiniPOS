@@ -26,8 +26,9 @@ public class OrderConcurrencyTests(PosApiFactory factory) : IClassFixture<PosApi
         var order = await _client.GetOrderAsync(orderId);
         var item = Assert.Single(order.GetProperty("items").EnumerateArray());
         Assert.Equal(1 + succeeded, item.GetProperty("quantity").GetInt32());
-        Assert.Equal((7.70m * (1 + succeeded)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
-            order.Money("subtotal"));
+        var expectedSubtotal = 7.70m * (1 + succeeded);
+        var expectedSubtotalText = expectedSubtotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(expectedSubtotalText, order.Money("subtotal"));
     }
 
     [Fact]
