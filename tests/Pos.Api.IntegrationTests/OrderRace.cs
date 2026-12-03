@@ -65,7 +65,8 @@ internal static class OrderRace
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed < BlockTimeout && !running.Exists(t => t.IsCompleted))
         {
-            var isEveryRequestBlocked = (int)(await countBlocked.ExecuteScalarAsync())! == running.Count;
+            var blockedCount = await countBlocked.ExecuteScalarAsync();
+            var isEveryRequestBlocked = (int)blockedCount! == running.Count;
             if (isEveryRequestBlocked)
             {
                 return true;

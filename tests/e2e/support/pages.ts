@@ -29,7 +29,8 @@ export interface ApiOrder {
 }
 
 export async function getOrder(api: APIRequestContext, orderId: string): Promise<ApiOrder> {
-  return (await getOrderJson(api, orderId)) as unknown as ApiOrder;
+  const order = await getOrderJson(api, orderId);
+  return order as unknown as ApiOrder;
 }
 
 /** Index of the column whose header text is `header` in the first table on the page. */

@@ -19,7 +19,8 @@ interface Envelope {
 export async function envelopeOf(response: ApiAnswer): Promise<Envelope> {
   const text = await response.text();
   expect(response.status(), text).toBe(200);
-  return (await response.json()) as Envelope;
+  const body: unknown = await response.json();
+  return body as Envelope;
 }
 
 /** The data of a successful answer; fails on an expected failure too, which is also HTTP 200. */
