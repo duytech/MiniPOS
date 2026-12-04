@@ -51,7 +51,7 @@ public sealed class ApplyDiscountHandler(IOrderRepository orders, ILogger<ApplyD
     private static Error? FindDiscountError(Order order, Money? amount)
     {
         var subtotal = OrderPricing.CalculateSubtotal(order);
-        return amount is { } fixedAmount && !OrderRules.CanFitFixedDiscount(fixedAmount, subtotal)
+        return amount is { } fixedAmount && !OrderRules.IsWithinSubtotal(fixedAmount, subtotal)
             ? OrderErrors.DiscountExceedsSubtotal(fixedAmount, subtotal)
             : null;
     }

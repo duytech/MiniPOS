@@ -62,7 +62,7 @@ public sealed class ChangeOrderMenuItemQuantityHandler(IOrderRepository orders,
         var newSubtotal = OrderPricing.CalculateSubtotalWithQuantity(order, item, quantity);
         // No fixed discount is a zero discount, which fits any subtotal.
         var discount = order.DiscountAmount ?? Money.Zero(order.Currency);
-        if (!OrderRules.CanFitFixedDiscount(discount, newSubtotal))
+        if (!OrderRules.IsWithinSubtotal(discount, newSubtotal))
         {
             return OrderErrors.DiscountExceedsNewSubtotal($"A quantity of {quantity}", discount, newSubtotal);
         }
