@@ -28,7 +28,7 @@ public sealed class ChangeOrderMenuItemQuantityHandler(IOrderRepository orders,
             return Result.Fail<OrderDto>(NotFoundErrors.OrderMenuItem(command.ItemId));
         }
 
-        if (!OrderRules.IsOpen(order.Status))
+        if (!order.IsOpen())
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }

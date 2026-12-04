@@ -24,7 +24,7 @@ public sealed class RemoveSplitHandler(IOrderRepository orders, ILogger<RemoveSp
             return Result.Fail<bool?>(NotFoundErrors.Split(command.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order.Status))
+        if (!order.IsOpen())
         {
             return Result.Fail<bool?>(OrderErrors.NotOpen(order.Status));
         }

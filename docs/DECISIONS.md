@@ -528,9 +528,11 @@ Important design decisions: what, why, when. Newest first.
 
 ## 2026-12-04: Coding standards rule 9: pass the property, not the whole object (#197)
 - **What:** a method that uses only one property of an object takes that property. Existing violations fixed in
-  `src/`, `web/` and `tests/` (e.g. `OrderRules.IsOpen(OrderStatus)`, `OrderActions` test helpers take `Guid orderId`).
+  `src/`, `web/` and `tests/` (e.g. `OrderActions` test helpers take `Guid orderId`).
   Not covered: signatures fixed by an interface, override or framework; methods that pass the object on or call a
-  method on it; a Domain `Money` read only for `Amount`, since Domain signatures never take a raw `decimal`.
-  `Money.EnsureSameCurrency(Money, Money)` stays as is, at the owner's request.
+  method on it; a Domain `Money` read only for `Amount`, since Domain signatures never take a raw `decimal`; a Domain
+  rule written as an extension on the entity it describes (`OrderRules.IsOpen(this Order order)`, called as
+  `order.IsOpen()`). `Money.EnsureSameCurrency(Money, Money)` stays as is, at the owner's request.
 - **Why:** the owner's choice: the signature then shows what the method depends on, and a caller with only that value
-  can call it without building the whole object.
+  can call it without building the whole object. The extension exception is also the owner's choice: `order.IsOpen()`
+  reads more naturally than `OrderRules.IsOpen(order.Status)`.

@@ -16,7 +16,7 @@ public sealed class RemoveDiscountHandler(IOrderRepository orders, ILogger<Remov
             return Result.Fail<OrderDto>(NotFoundErrors.Order(command.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order.Status))
+        if (!order.IsOpen())
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }
