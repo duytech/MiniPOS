@@ -24,7 +24,7 @@ Applies to variables, fields, properties, parameters, and methods that return a 
 | `IsOpen`, `HasDiscount`, `HaveItems`, `CanSplit` | `Open`, `Discounted`, `Done` |
 | `isLoading`, `hasError`, `canSave` | `error`, `saveEnabled`, `valid` |
 | `loading`, `editable`, `Splittable` (not methods) | `bool Splittable()`, `bool Loading()` |
-| `bool CanFitFixedDiscount(...)` | `bool FixedDiscountFits(...)` |
+| `bool IsWithinSubtotal(...)` | `bool WithinSubtotal(...)` |
 
 A method that returns a boolean must use a prefix, which meets both rules: `Is`, `Has`, `Have` or `Can` counts as its
 verb. The `-ing` and `-able` forms are not allowed for methods.
