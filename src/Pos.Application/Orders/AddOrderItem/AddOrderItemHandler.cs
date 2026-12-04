@@ -25,7 +25,7 @@ public sealed class AddOrderItemHandler(IOrderRepository orders, IMenuItemReposi
             return Result.Fail<OrderDto>(NotFoundErrors.MenuItem(command.MenuItemId));
         }
 
-        if (!OrderRules.IsOpen(order))
+        if (!OrderRules.IsOpen(order.Status))
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }

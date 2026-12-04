@@ -20,7 +20,7 @@ public class ApplyDiscountHandlerTests
     {
         var order = await OrderWith(11.50m);
 
-        var result = await _act.ApplyFixedDiscount(order, 11.51m);
+        var result = await _act.ApplyFixedDiscount(order.Id, 11.51m);
 
         Assert.Equal(ErrorCode.DiscountExceedsSubtotal, result.Error!.Code);
         Assert.Equal("A discount of 11.51 USD is more than the subtotal of 11.50 USD.", result.Error.Message);
@@ -32,14 +32,14 @@ public class ApplyDiscountHandlerTests
     public async Task Applying_a_discount_replaces_the_previous_one_and_it_can_be_removed()
     {
         var order = await OrderWith(10.00m);
-        await _act.ApplyFixedDiscount(order, 2.00m);
+        await _act.ApplyFixedDiscount(order.Id, 2.00m);
 
-        var replacedResult = await _act.ApplyPercentDiscount(order, 10m);
+        var replacedResult = await _act.ApplyPercentDiscount(order.Id, 10m);
         var replaced = replacedResult.Data!;
         Assert.Equal(Money.Usd(1.00m), replaced.Discount);
         Assert.Null(order.DiscountAmount);
 
-        var removedResult = await _act.RemoveDiscount(order);
+        var removedResult = await _act.RemoveDiscount(order.Id);
         var removed = removedResult.Data!;
         Assert.Null(order.DiscountRate);
         Assert.Null(order.DiscountAmount);

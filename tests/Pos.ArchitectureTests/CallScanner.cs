@@ -39,7 +39,8 @@ internal static class CallScanner
     /// shortcut: a Result stored in a variable that is never read is not found, move to a Roslyn analyzer if that bites.
     /// </summary>
     public static IEnumerable<(string Caller, string Call)> ScanDiscardedResults(Assembly assembly) =>
-        Scan(assembly, (called, instruction) => IsResultReturning(called) && NextReal(instruction)?.OpCode.Code == Code.Pop);
+        Scan(assembly, (called, instruction) =>
+            IsResultReturning(called) && NextReal(instruction.Next)?.OpCode.Code == Code.Pop);
 
     private static IEnumerable<(string Caller, string Call)> Scan(
         Assembly assembly, Func<MethodReference, Instruction, bool> matches)
@@ -52,7 +53,7 @@ internal static class CallScanner
         {
             if (FindMatchingCall(instruction, matches) is { } called)
             {
-                yield return ($"{SourceType(type).FullName}.{SourceMethodName(type, method)}", called.FullName);
+                yield return ($"{SourceType(type).FullName}.{SourceMethodName(type.Name, method.Name)}", called.FullName);
             }
         }
     }
@@ -76,10 +77,12 @@ internal static class CallScanner
     private static bool IsResult(TypeReference type) =>
         type.GetElementType().FullName is "Pos.Domain.Common.Result" or "Pos.Domain.Common.Result`1";
 
-    /// <summary>Debug builds put nops between instructions.</summary>
-    private static Instruction? NextReal(Instruction instruction)
+    /// <summary>
+    /// <paramref name="next"/> or the first instruction after it that is not a nop: Debug builds put nops between
+    /// instructions.
+    /// </summary>
+    private static Instruction? NextReal(Instruction? next)
     {
-        var next = instruction.Next;
         while (next?.OpCode.Code == Code.Nop) next = next.Next;
         return next;
     }
@@ -95,8 +98,8 @@ internal static class CallScanner
     /// The method written in source: <c>&lt;HandleAsync&gt;d__1.MoveNext</c> (async) and <c>&lt;HandleAsync&gt;b__0</c>
     /// (lambda) → <c>HandleAsync</c>; other methods keep their name.
     /// </summary>
-    private static string SourceMethodName(TypeDefinition type, MethodDefinition method) =>
-        Unmangle(method.Name) ?? Unmangle(type.Name) ?? method.Name;
+    private static string SourceMethodName(string typeName, string methodName) =>
+        Unmangle(methodName) ?? Unmangle(typeName) ?? methodName;
 
     private static string? Unmangle(string name)
     {

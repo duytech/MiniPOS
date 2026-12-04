@@ -27,7 +27,7 @@ public sealed class RemoveOrderMenuItemHandler(IOrderRepository orders, ILogger<
             return Result.Fail<OrderDto>(NotFoundErrors.OrderMenuItem(command.ItemId));
         }
 
-        if (!OrderRules.IsOpen(order))
+        if (!OrderRules.IsOpen(order.Status))
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }

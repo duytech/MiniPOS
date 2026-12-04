@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -33,11 +33,11 @@ describe('OrdersList', () => {
     Array.from(fixture.nativeElement.querySelectorAll('[data-testid="order-row"]')) as HTMLElement[];
 
   const expectList = (): TestRequest => http.expectOne((req) => req.url === '/api/orders');
-  const params = (req: TestRequest) => ({
-    search: req.request.params.get('search'),
-    status: req.request.params.get('status'),
-    page: req.request.params.get('page'),
-    pageSize: req.request.params.get('pageSize'),
+  const params = (request: HttpRequest<unknown>) => ({
+    search: request.params.get('search'),
+    status: request.params.get('status'),
+    page: request.params.get('page'),
+    pageSize: request.params.get('pageSize'),
   });
 
   const typeSearch = (text: string) => {
@@ -78,7 +78,7 @@ describe('OrdersList', () => {
     fixture.detectChanges();
     const req = expectList();
 
-    expect(params(req)).toEqual({ search: null, status: null, page: '1', pageSize: String(PAGE_SIZE) });
+    expect(params(req.request)).toEqual({ search: null, status: null, page: '1', pageSize: String(PAGE_SIZE) });
     req.flush({ isSuccess: true, data: page([order({ number: 12, total: 18.85, status: 'Paid' })]), error: null });
     fixture.detectChanges();
 
@@ -117,7 +117,7 @@ describe('OrdersList', () => {
     http.expectNone((req) => req.url === '/api/orders');
     vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
 
-    expect(params(expectList())).toEqual({ search: 'pho', status: null, page: '1', pageSize: String(PAGE_SIZE) });
+    expect(params(expectList().request)).toEqual({ search: 'pho', status: null, page: '1', pageSize: String(PAGE_SIZE) });
   });
 
   it('cancels the request in flight when the search changes (switchMap)', () => {
@@ -131,7 +131,7 @@ describe('OrdersList', () => {
     const latest = expectList();
 
     expect(stale.cancelled).toBe(true);
-    expect(params(latest).search).toBe('coffee');
+    expect(params(latest.request).search).toBe('coffee');
     latest.flush({ isSuccess: true, data: page([order({ number: 99, itemNames: ['Coffee'] })]), error: null });
     fixture.detectChanges();
     expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('#99')]);
@@ -145,11 +145,11 @@ describe('OrdersList', () => {
     expectList().flush({ isSuccess: true, data: page([order()]), error: null });
     selectStatus('Paid');
 
-    expect(params(expectList())).toEqual({ search: 'pho', status: 'Paid', page: '1', pageSize: String(PAGE_SIZE) });
+    expect(params(expectList().request)).toEqual({ search: 'pho', status: 'Paid', page: '1', pageSize: String(PAGE_SIZE) });
 
     typeSearch('tea');
     vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
-    expect(params(expectList())).toEqual({ search: 'tea', status: 'Paid', page: '1', pageSize: String(PAGE_SIZE) });
+    expect(params(expectList().request)).toEqual({ search: 'tea', status: 'Paid', page: '1', pageSize: String(PAGE_SIZE) });
   });
 
   it('does not send a request when the trimmed search text did not change', () => {
@@ -171,14 +171,14 @@ describe('OrdersList', () => {
 
     (el('next') as HTMLButtonElement).click();
     const second = expectList();
-    expect(params(second).page).toBe('2');
+    expect(params(second.request).page).toBe('2');
     second.flush({ isSuccess: true, data: page([order({ number: 3 })], 45, 2), error: null });
     fixture.detectChanges();
     expect(el('range')?.textContent).toContain('Showing 21–21 of 45');
     expect((el('previous') as HTMLButtonElement).disabled).toBe(false);
 
     selectStatus('Cancelled');
-    expect(params(expectList()).page).toBe('1');
+    expect(params(expectList().request).page).toBe('1');
   });
 
   it('keeps showing the previous rows with a loading indicator while reloading', () => {

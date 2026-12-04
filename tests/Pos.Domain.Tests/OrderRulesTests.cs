@@ -8,7 +8,7 @@ public class OrderRulesTests
     [Fact]
     public void An_open_order_can_change()
     {
-        Assert.True(OrderRules.IsOpen(TestOrders.New()));
+        Assert.True(OrderRules.IsOpen(TestOrders.New().Status));
     }
 
     [Theory]
@@ -19,7 +19,7 @@ public class OrderRulesTests
         var order = TestOrders.New();
         order.Status = status;
 
-        Assert.False(OrderRules.IsOpen(order));
+        Assert.False(OrderRules.IsOpen(order.Status));
     }
 
     [Theory]

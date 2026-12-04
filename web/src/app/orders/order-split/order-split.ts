@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Signal, computed, inject, input, ou
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, concat, defer, exhaustMap, map, merge, of, scan, startWith, switchMap } from 'rxjs';
 
-import { Order, OrderSplit, SaveSplitRequest } from '../order.models';
+import { Order, OrderMenuItem, OrderSplit, SaveSplitRequest, SplitPart } from '../order.models';
 import { OrdersApi } from '../orders-api';
 import { GENERIC_ERROR, getErrorMessage, isConflict, isNotFound } from '../api-error';
 
@@ -49,24 +49,24 @@ const INITIAL_STATE: SplitState = {
 type Reducer = (state: SplitState) => SplitState;
 
 /** Keeps the assignments of items still on the order (if their part still exists); new items start unassigned. */
-function reconcile(order: Order, draft: Draft): Draft {
-  const maxPartCount = Math.max(MIN_PARTS, order.items.length);
+function reconcile(items: OrderMenuItem[], draft: Draft): Draft {
+  const maxPartCount = Math.max(MIN_PARTS, items.length);
   const partCount = Math.min(draft.partCount, maxPartCount);
   const assignments: Record<string, number | null> = {};
-  for (const item of order.items) {
+  for (const item of items) {
     const part = draft.assignments[item.id] ?? null;
     assignments[item.id] = part !== null && part < partCount ? part : null;
   }
   return { partCount, assignments };
 }
 
-function buildDraftFromSaved(order: Order, split: OrderSplit): Draft {
+function buildDraftFromSaved(items: OrderMenuItem[], parts: SplitPart[]): Draft {
   const assignments: Record<string, number | null> = {};
-  for (const item of order.items) {
-    const index = split.parts.findIndex((part) => part.itemIds.includes(item.id));
+  for (const item of items) {
+    const index = parts.findIndex((part) => part.itemIds.includes(item.id));
     assignments[item.id] = index < 0 ? null : index;
   }
-  return { partCount: split.parts.length, assignments };
+  return { partCount: parts.length, assignments };
 }
 
 /** Preview runs only when the order can be split and every item has a part (R13). */
@@ -79,10 +79,10 @@ function isComplete(order: Order, draft: Draft): boolean {
 }
 
 /** Parts in order 1..N, each with its items in the order's item order. */
-function buildSaveRequest(order: Order, draft: Draft): SaveSplitRequest {
+function buildSaveRequest(items: OrderMenuItem[], draft: Draft): SaveSplitRequest {
   return {
     parts: Array.from({ length: draft.partCount }, (_, part) => ({
-      itemIds: order.items.filter((item) => draft.assignments[item.id] === part).map((item) => item.id),
+      itemIds: items.filter((item) => draft.assignments[item.id] === part).map((item) => item.id),
     })),
   };
 }
@@ -182,7 +182,7 @@ export class OrderSplitSection {
           (state) => ({
             ...state,
             saved: split,
-            draft: buildDraftFromSaved(order, split),
+            draft: buildDraftFromSaved(order.items, split.parts),
             parts: split,
             isLoadingSplit: false,
             isPreviewing: false,
@@ -198,7 +198,7 @@ export class OrderSplitSection {
       // Items may have changed: keep the assignments of remaining items now; the previous parts stay on screen.
       startWith<Reducer>((state) => ({
         ...state,
-        draft: reconcile(order, state.draft),
+        draft: reconcile(order.items, state.draft),
         isLoadingSplit: true,
         isPreviewing: false,
       })),
@@ -236,7 +236,7 @@ export class OrderSplitSection {
 
   /** A response only lands if the draft it was asked for is still the one on screen. */
   private preview(order: Order, draft: Draft): Observable<Reducer> {
-    const request = buildSaveRequest(order, draft);
+    const request = buildSaveRequest(order.items, draft);
     return this.api.previewSplit(order.id, request).pipe(
       map(
         (split): Reducer =>
@@ -259,7 +259,7 @@ export class OrderSplitSection {
       if (order.status !== 'Open') {
         return EMPTY;
       }
-      const request = buildSaveRequest(order, draft);
+      const request = buildSaveRequest(order.items, draft);
       return this.api.saveSplit(order.id, request).pipe(
         map(
           (split): Reducer =>

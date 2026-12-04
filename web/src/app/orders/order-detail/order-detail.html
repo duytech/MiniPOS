@@ -81,7 +81,7 @@
                     <button
                       type="button"
                       data-testid="decrease"
-                      (click)="decrease(item)"
+                      (click)="decrease(item.id)"
                       [disabled]="item.quantity <= 1"
                       [attr.aria-label]="'Decrease quantity of ' + item.name"
                       class="h-7 w-7 rounded-md border border-slate-300 bg-white font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -94,7 +94,7 @@
                     <button
                       type="button"
                       data-testid="increase"
-                      (click)="increase(item)"
+                      (click)="increase(item.id)"
                       [attr.aria-label]="'Increase quantity of ' + item.name"
                       class="h-7 w-7 rounded-md border border-slate-300 bg-white font-medium hover:bg-slate-50"
                     >
@@ -111,7 +111,7 @@
                   <button
                     type="button"
                     data-testid="remove"
-                    (click)="removeItem(item)"
+                    (click)="removeItem(item.id)"
                     [attr.aria-label]="'Remove ' + item.name"
                     class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 sm:px-3"
                   >

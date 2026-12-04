@@ -71,7 +71,8 @@ public static class OrderSplitting
     }
 
     /// <summary>The item ids of the order's saved split, per part, in saved order.</summary>
-    public static IReadOnlyList<IReadOnlyCollection<Guid>> GetSavedSplitItemIds(Order order) => order.SavedSplitParts
+    public static IReadOnlyList<IReadOnlyCollection<Guid>> GetSavedSplitItemIds(
+        IReadOnlyList<SavedSplitPart> savedSplitParts) => savedSplitParts
         .OrderBy(p => p.Position)
         .Select(p => p.Items.OrderBy(l => l.Position).Select(l => l.OrderMenuItemId).ToList())
         .ToList();
