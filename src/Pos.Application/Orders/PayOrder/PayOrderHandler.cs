@@ -16,7 +16,7 @@ public sealed class PayOrderHandler(IOrderRepository orders, TimeProvider timePr
             return Result.Fail<OrderDto>(NotFoundErrors.Order(command.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order))
+        if (!OrderRules.IsOpen(order.Status))
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }

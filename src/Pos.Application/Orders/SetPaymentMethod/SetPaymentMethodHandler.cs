@@ -16,7 +16,7 @@ public sealed class SetPaymentMethodHandler(IOrderRepository orders, ILogger<Set
             return Result.Fail<OrderDto>(NotFoundErrors.Order(command.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order))
+        if (!OrderRules.IsOpen(order.Status))
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }

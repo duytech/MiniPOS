@@ -17,12 +17,12 @@ public sealed class ApplyDiscountHandler(IOrderRepository orders, ILogger<ApplyD
             return Result.Fail<OrderDto>(NotFoundErrors.Order(command.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order))
+        if (!OrderRules.IsOpen(order.Status))
         {
             return Result.Fail<OrderDto>(OrderErrors.NotOpen(order.Status));
         }
 
-        if (FindDiscountError(order, command) is { } error)
+        if (FindDiscountError(order, command.Amount) is { } error)
         {
             return Result.Fail<OrderDto>(error);
         }
@@ -48,11 +48,11 @@ public sealed class ApplyDiscountHandler(IOrderRepository orders, ILogger<ApplyD
         return Result.Ok(OrderDto.From(order));
     }
 
-    private static Error? FindDiscountError(Order order, ApplyDiscountCommand command)
+    private static Error? FindDiscountError(Order order, Money? amount)
     {
         var subtotal = OrderPricing.CalculateSubtotal(order);
-        return command.Amount is { } amount && !OrderRules.CanFitFixedDiscount(amount, subtotal)
-            ? OrderErrors.DiscountExceedsSubtotal(amount, subtotal)
+        return amount is { } fixedAmount && !OrderRules.CanFitFixedDiscount(fixedAmount, subtotal)
+            ? OrderErrors.DiscountExceedsSubtotal(fixedAmount, subtotal)
             : null;
     }
 }

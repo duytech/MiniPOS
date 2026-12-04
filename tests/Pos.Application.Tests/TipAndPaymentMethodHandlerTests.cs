@@ -13,11 +13,11 @@ public class TipAndPaymentMethodHandlerTests
     {
         var order = _act.NewOrder();
         await _act.AddPricedItem(order, 12.00m);
-        var tippedResult = await _act.SetTip(order, 18m);
+        var tippedResult = await _act.SetTip(order.Id, 18m);
         var tipped = tippedResult.Data!;
         Assert.Equal(Money.Usd(2.16m), tipped.Tip);
 
-        var removeTipResult = await _act.RemoveTip(order);
+        var removeTipResult = await _act.RemoveTip(order.Id);
         var result = removeTipResult.Data!;
 
         Assert.Null(order.TipRate);
@@ -29,11 +29,11 @@ public class TipAndPaymentMethodHandlerTests
     {
         var order = _act.NewOrder(cardSurchargeRate: new Percentage(3m));
         await _act.AddPricedItem(order, 11.50m);
-        var cardResult = await _act.SetPaymentMethod(order, PaymentMethod.Card);
+        var cardResult = await _act.SetPaymentMethod(order.Id, PaymentMethod.Card);
         var card = cardResult.Data!;
         Assert.Equal(Money.Usd(0.35m), card.Surcharge);
 
-        var cashResult = await _act.SetPaymentMethod(order, PaymentMethod.Cash);
+        var cashResult = await _act.SetPaymentMethod(order.Id, PaymentMethod.Cash);
         var cash = cashResult.Data!;
 
         Assert.Equal(PaymentMethod.Cash, order.PaymentMethod);

@@ -139,3 +139,17 @@ not in a variable before the expression, which would always run it.
 | `var blockedCount = await countBlocked.ExecuteScalarAsync();`<br>`var isEveryRequestBlocked = (int)blockedCount! == running.Count;` | `var isEveryRequestBlocked = (int)(await countBlocked.ExecuteScalarAsync())! == running.Count;` |
 | `var error = await validators.FirstErrorAsync(command, cancellationToken);`<br>`if (error is not null)` | `if (await validators.FirstErrorAsync(command, cancellationToken) is { } error)` |
 | `var menuItem = cached is not null ? cached : await repository.GetAsync(id, cancellationToken);` | `var menuItem = cached ?? await repository.GetAsync(id, cancellationToken);`<br>or, always loading: `var loaded = await repository.GetAsync(id, cancellationToken);`<br>`var menuItem = cached ?? loaded;` |
+
+## 9. Pass the property, not the whole object
+
+A method that uses only one property of an object takes that property, not the whole object. The caller reads the
+property; the method's signature then says what it really depends on. Not covered: a signature fixed by an interface,
+an override or a framework (`HandleAsync(command)`, a JSON converter's `Write`); a method that passes the object on to
+another method, or calls a method on it (`req.flush(...)`); a `Money` that is only read for its `Amount` in Domain,
+since Domain signatures never take a raw `decimal`.
+
+| Do | Don't |
+|----|-------|
+| `OrderRules.IsOpen(order.Status)`<br>`static bool IsOpen(OrderStatus status) => status == OrderStatus.Open;` | `OrderRules.IsOpen(order)`<br>`static bool IsOpen(Order order) => order.Status == OrderStatus.Open;` |
+| `FindDiscountError(order, command.Amount)` | `FindDiscountError(order, command)` that reads only `command.Amount` |
+| `(click)="removeItem(item.id)"`, `removeItem(itemId: string)` | `(click)="removeItem(item)"`, `removeItem(item: OrderMenuItem)` that reads only `item.id` |

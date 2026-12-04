@@ -3,7 +3,6 @@ using Pos.Application.Common;
 using Pos.Application.Orders.AddOrderItem;
 using Pos.Domain.Common;
 using Pos.Domain.MenuItems;
-using Pos.Domain.Orders;
 
 namespace Pos.Application.Tests;
 
@@ -21,7 +20,7 @@ public class AddOrderItemHandlerTests
 
         var pho = OrderActions.Item("Pho", 7.70m);
 
-        var addItemResult = await _act.AddItem(order, pho, 2);
+        var addItemResult = await _act.AddItem(order.Id, pho, 2);
         var result = addItemResult.Data!;
 
         var item = Assert.Single(result.Items);
@@ -36,7 +35,7 @@ public class AddOrderItemHandlerTests
     [Fact]
     public async Task Unknown_order_is_not_found()
     {
-        var result = await _act.AddItem(new Order { Id = Guid.NewGuid() }, Burger, 1);
+        var result = await _act.AddItem(Guid.NewGuid(), Burger, 1);
 
         Assert.Equal(ErrorCode.OrderNotFound, result.Error!.Code);
         Assert.Equal(0, _act.Orders.SaveCount);
@@ -63,7 +62,7 @@ public class AddOrderItemHandlerTests
         var conflict = new ConcurrentChangeException("Changed.", new InvalidOperationException());
         _act.Orders.SaveException = conflict;
 
-        var result = await _act.AddItem(order, Burger, 1);
+        var result = await _act.AddItem(order.Id, Burger, 1);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCode.ConcurrentChange, result.Error.Code);
@@ -78,8 +77,8 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
 
-        await _act.AddItem(order, Burger, 1, "no onions");
-        var addItemResult = await _act.AddItem(order, Burger, 2, "no onions");
+        await _act.AddItem(order.Id, Burger, 1, "no onions");
+        var addItemResult = await _act.AddItem(order.Id, Burger, 2, "no onions");
         var result = addItemResult.Data!;
 
         Assert.Equal(3, Assert.Single(order.Items).Quantity);
@@ -91,10 +90,10 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
 
-        await _act.AddItem(order, Burger, 1, null);
-        await _act.AddItem(order, Burger, 1, "   ");
-        await _act.AddItem(order, Burger, 1, "");
-        await _act.AddItem(order, Burger, 1, " no onions ");
+        await _act.AddItem(order.Id, Burger, 1, null);
+        await _act.AddItem(order.Id, Burger, 1, "   ");
+        await _act.AddItem(order.Id, Burger, 1, "");
+        await _act.AddItem(order.Id, Burger, 1, " no onions ");
 
         Assert.Equal([3, 1], order.Items.Select(l => l.Quantity));
         Assert.Equal([null, "no onions"], order.Items.Select(l => l.Notes));
@@ -105,8 +104,8 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
 
-        await _act.AddItem(order, Burger, 1, "no onions");
-        await _act.AddItem(order, Burger, 1, null);
+        await _act.AddItem(order.Id, Burger, 1, "no onions");
+        await _act.AddItem(order.Id, Burger, 1, null);
 
         Assert.Equal(2, order.Items.Count);
     }
@@ -116,8 +115,8 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
 
-        await _act.AddItem(order, Burger, 1);
-        await _act.AddItem(order, Fries, 1);
+        await _act.AddItem(order.Id, Burger, 1);
+        await _act.AddItem(order.Id, Fries, 1);
 
         Assert.Equal(2, order.Items.Count);
     }
@@ -127,10 +126,10 @@ public class AddOrderItemHandlerTests
     {
         var order = _act.NewOrder();
         var pho = OrderActions.Item("Pho", 7.70m);
-        await _act.AddItem(order, pho, 1);
+        await _act.AddItem(order.Id, pho, 1);
 
         pho.Price = Money.Usd(8.00m);
-        var addItemResult = await _act.AddItem(order, pho, 1);
+        var addItemResult = await _act.AddItem(order.Id, pho, 1);
         var result = addItemResult.Data!;
 
         Assert.Equal([Money.Usd(7.70m), Money.Usd(8.00m)], result.Items.Select(l => l.UnitPrice));
@@ -141,10 +140,10 @@ public class AddOrderItemHandlerTests
     public async Task Item_quantity_overflow_is_an_error_and_nothing_is_saved()
     {
         var order = _act.NewOrder();
-        await _act.AddItem(order, Burger, int.MaxValue);
+        await _act.AddItem(order.Id, Burger, int.MaxValue);
         var savesBefore = _act.Orders.SaveCount;
 
-        var result = await _act.AddItem(order, Burger, 1);
+        var result = await _act.AddItem(order.Id, Burger, 1);
 
         Assert.Equal(ErrorCode.ItemQuantityTooLarge, result.Error!.Code);
         Assert.Equal(int.MaxValue, Assert.Single(order.Items).Quantity);

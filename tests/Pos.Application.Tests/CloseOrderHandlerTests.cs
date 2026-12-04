@@ -39,22 +39,22 @@ public class CloseOrderHandlerTests
         OrderStatus status, string change)
     {
         var order = _act.NewOrder();
-        await _act.AddItem(order, Burger, 1);
+        await _act.AddItem(order.Id, Burger, 1);
         var totalsBefore = OrderPricing.CalculateTotals(order);
-        await _act.Close(order, status);
+        await _act.Close(order.Id, status);
         var savesBefore = _act.Orders.SaveCount;
 
         var result = change switch
         {
-            "remove-item" => await _act.RemoveItem(order, order.Items[0].Id),
-            "change-quantity" => await _act.ChangeQuantity(order, order.Items[0].Id, 3),
-            "add-item" => await _act.AddItem(order, Burger, 1),
-            "apply-percent-discount" => await _act.ApplyPercentDiscount(order, 10m),
-            "apply-fixed-discount" => await _act.ApplyFixedDiscount(order, 1.00m),
-            "remove-discount" => await _act.RemoveDiscount(order),
-            "set-tip" => await _act.SetTip(order, 15m),
-            "remove-tip" => await _act.RemoveTip(order),
-            _ => await _act.SetPaymentMethod(order, PaymentMethod.Card),
+            "remove-item" => await _act.RemoveItem(order.Id, order.Items[0].Id),
+            "change-quantity" => await _act.ChangeQuantity(order.Id, order.Items[0].Id, 3),
+            "add-item" => await _act.AddItem(order.Id, Burger, 1),
+            "apply-percent-discount" => await _act.ApplyPercentDiscount(order.Id, 10m),
+            "apply-fixed-discount" => await _act.ApplyFixedDiscount(order.Id, 1.00m),
+            "remove-discount" => await _act.RemoveDiscount(order.Id),
+            "set-tip" => await _act.SetTip(order.Id, 15m),
+            "remove-tip" => await _act.RemoveTip(order.Id),
+            _ => await _act.SetPaymentMethod(order.Id, PaymentMethod.Card),
         };
 
         Assert.Equal(ErrorCode.OrderNotOpen, result.Error!.Code);
@@ -72,12 +72,12 @@ public class CloseOrderHandlerTests
     {
         var order = _act.NewOrder(new Percentage(8.875m), new Percentage(3m));
         await _act.AddPricedItem(order, 0.70m);
-        await _act.ApplyPercentDiscount(order, 15m);
-        await _act.SetTip(order, 15m);
-        await _act.SetPaymentMethod(order, PaymentMethod.Card);
+        await _act.ApplyPercentDiscount(order.Id, 15m);
+        await _act.SetTip(order.Id, 15m);
+        await _act.SetPaymentMethod(order.Id, PaymentMethod.Card);
         var totalsBefore = OrderPricing.CalculateTotals(order);
 
-        var totalsResult = await _act.Close(order, status, ClosedAt);
+        var totalsResult = await _act.Close(order.Id, status, ClosedAt);
         var totals = totalsResult.Data!;
 
         Assert.Equal(status, order.Status);
@@ -99,7 +99,7 @@ public class CloseOrderHandlerTests
     {
         var order = _act.NewOrder(new Percentage(8.875m));
 
-        var closeResult = await _act.Close(order, status);
+        var closeResult = await _act.Close(order.Id, status);
         var result = closeResult.Data!;
 
         Assert.Equal(status, order.Status);
@@ -115,11 +115,11 @@ public class CloseOrderHandlerTests
     public async Task A_closed_order_cannot_be_paid_or_cancelled_again(OrderStatus first, OrderStatus second)
     {
         var order = _act.NewOrder();
-        await _act.AddItem(order, Burger, 1);
-        await _act.Close(order, first, ClosedAt);
+        await _act.AddItem(order.Id, Burger, 1);
+        await _act.Close(order.Id, first, ClosedAt);
         var (paidAt, cancelledAt) = (order.PaidAt, order.CancelledAt);
 
-        var result = await _act.Close(order, second, ClosedAt.AddMinutes(5));
+        var result = await _act.Close(order.Id, second, ClosedAt.AddMinutes(5));
 
         Assert.Equal(ErrorCode.OrderNotOpen, result.Error!.Code);
         Assert.Equal(first, order.Status);
@@ -136,7 +136,7 @@ public class CloseOrderHandlerTests
         var order = _act.NewOrder();
         var closedAt = new DateTimeOffset(2026, 10, 27, 16, 15, 0, TimeSpan.FromHours(7));
 
-        await _act.Close(order, status, closedAt);
+        await _act.Close(order.Id, status, closedAt);
 
         var stored = status == OrderStatus.Paid ? order.PaidAt : order.CancelledAt;
         Assert.Equal(closedAt, stored);

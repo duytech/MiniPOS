@@ -34,7 +34,7 @@ public class SavedSplitHandlerTests
     private async Task<(Order Order, Guid[] ItemIds)> OrderWithSavedSplit()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
         return (order, l);
     }
 
@@ -42,16 +42,16 @@ public class SavedSplitHandlerTests
     private async Task<(Order Order, Guid[] ItemIds)> OrderWithAdjustmentsAndSavedSplit()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
-        await _act.ApplyPercentDiscount(order, 10m);
-        await _act.SetTip(order, 15m);
-        await _act.SetPaymentMethod(order, PaymentMethod.Cash);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        await _act.ApplyPercentDiscount(order.Id, 10m);
+        await _act.SetTip(order.Id, 15m);
+        await _act.SetPaymentMethod(order.Id, PaymentMethod.Cash);
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
         return (order, l);
     }
 
-    private async Task<IEnumerable<IReadOnlyList<Guid>>> SavedItemIds(Order order)
+    private async Task<IEnumerable<IReadOnlyList<Guid>>> SavedItemIds(Guid orderId)
     {
-        var splitResult = await _act.GetSplit(order);
+        var splitResult = await _act.GetSplit(orderId);
         return splitResult.Data!.Parts.Select(p => p.ItemIds);
     }
 
@@ -60,9 +60,9 @@ public class SavedSplitHandlerTests
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
 
-        var savedResult = await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        var savedResult = await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
         var saved = savedResult.Data!;
-        var readResult = await _act.GetSplit(order);
+        var readResult = await _act.GetSplit(order.Id);
         var read = readResult.Data!;
 
         // Order tax 8.875% of 100.00 = 8.875 → 8.88 (midpoint, away from zero).
@@ -81,13 +81,13 @@ public class SavedSplitHandlerTests
     public async Task Saved_split_shares_discount_surcharge_tax_and_tip()
     {
         var (order, l) = await OrderWithItems(6.00m, 4.00m);
-        await _act.ApplyPercentDiscount(order, 15m);
-        await _act.SetPaymentMethod(order, PaymentMethod.Card);
-        await _act.SetTip(order, 18m);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        await _act.ApplyPercentDiscount(order.Id, 15m);
+        await _act.SetPaymentMethod(order.Id, PaymentMethod.Card);
+        await _act.SetTip(order.Id, 18m);
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
 
         var totals = OrderPricing.CalculateTotals(order);
-        var partsResult = await _act.GetSplit(order);
+        var partsResult = await _act.GetSplit(order.Id);
         var parts = partsResult.Data!.Parts;
 
         // Order: subtotal 10.00, discount 1.50, surcharge 3% of 8.50 = 0.255 → 0.26, tax 8.875% of 8.76 = 0.77745 → 0.78,
@@ -107,7 +107,7 @@ public class SavedSplitHandlerTests
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
 
-        var partsResult = await _act.PreviewSplit(order, Part(l[0]), Part(l[1]));
+        var partsResult = await _act.PreviewSplit(order.Id, Part(l[0]), Part(l[1]));
         var parts = partsResult.Data!.Parts;
 
         Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], parts.Select(p => p.Total));
@@ -119,8 +119,8 @@ public class SavedSplitHandlerTests
     {
         var (order, _) = await OrderWithItems(60.00m, 40.00m);
 
-        var getResult = await _act.GetSplit(order);
-        var removeResult = await _act.RemoveSplit(order);
+        var getResult = await _act.GetSplit(order.Id);
+        var removeResult = await _act.RemoveSplit(order.Id);
 
         Assert.Equal(ErrorCode.SplitNotFound, getResult.Error!.Code);
         Assert.Equal(ErrorCode.SplitNotFound, removeResult.Error!.Code);
@@ -131,11 +131,11 @@ public class SavedSplitHandlerTests
     {
         var (order, l) = await OrderWithItems(1.00m, 2.00m, 3.00m);
         var secondAndThird = Part(l[1], l[2]);
-        await _act.SaveSplit(order, Part(l[0]), secondAndThird);
+        await _act.SaveSplit(order.Id, Part(l[0]), secondAndThird);
 
-        await _act.SaveSplit(order, Part(l[2]), Part(l[0]), Part(l[1]));
+        await _act.SaveSplit(order.Id, Part(l[2]), Part(l[0]), Part(l[1]));
 
-        var partsResult = await _act.GetSplit(order);
+        var partsResult = await _act.GetSplit(order.Id);
         var parts = partsResult.Data!.Parts;
         Assert.Equal([[l[2]], [l[0]], [l[1]]], parts.Select(p => p.ItemIds));
         Assert.Equal([Money.Usd(3.00m), Money.Usd(1.00m), Money.Usd(2.00m)], parts.Select(p => p.Subtotal));
@@ -149,10 +149,10 @@ public class SavedSplitHandlerTests
 
         var onePart = Part(l[0], l[1]);
 
-        var saveResult = await _act.SaveSplit(order, onePart);
+        var saveResult = await _act.SaveSplit(order.Id, onePart);
 
         Assert.Equal(ErrorCode.InvalidSplit, saveResult.Error!.Code);
-        var savedItemIds = await SavedItemIds(order);
+        var savedItemIds = await SavedItemIds(order.Id);
         Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
@@ -161,7 +161,7 @@ public class SavedSplitHandlerTests
     {
         var (order, _) = await OrderWithSavedSplit();
 
-        var removeResult = await _act.RemoveSplit(order);
+        var removeResult = await _act.RemoveSplit(order.Id);
 
         Assert.True(removeResult.Data!);
 
@@ -175,9 +175,9 @@ public class SavedSplitHandlerTests
     {
         var (order, _) = await OrderWithSavedSplit();
 
-        await _act.Close(order, status);
+        await _act.Close(order.Id, status);
 
-        var splitResult = await _act.GetSplit(order);
+        var splitResult = await _act.GetSplit(order.Id);
         Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], splitResult.Data!.Parts.Select(p => p.Total));
     }
 
@@ -187,17 +187,17 @@ public class SavedSplitHandlerTests
     public async Task Save_preview_and_remove_need_an_open_order(OrderStatus status)
     {
         var (order, l) = await OrderWithSavedSplit();
-        await _act.Close(order, status);
+        await _act.Close(order.Id, status);
         var expected = $"The order is {status}; only an open order can be changed.";
 
-        var saveResult = await _act.SaveSplit(order, Part(l[1]), Part(l[0]));
-        var previewResult = await _act.PreviewSplit(order, Part(l[1]), Part(l[0]));
-        var removeResult = await _act.RemoveSplit(order);
+        var saveResult = await _act.SaveSplit(order.Id, Part(l[1]), Part(l[0]));
+        var previewResult = await _act.PreviewSplit(order.Id, Part(l[1]), Part(l[0]));
+        var removeResult = await _act.RemoveSplit(order.Id);
 
         Assert.Equal(expected, saveResult.Error!.Message);
         Assert.Equal(expected, previewResult.Error!.Message);
         Assert.Equal(expected, removeResult.Error!.Message);
-        var savedItemIds = await SavedItemIds(order);
+        var savedItemIds = await SavedItemIds(order.Id);
         Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
@@ -216,14 +216,14 @@ public class SavedSplitHandlerTests
 
         var result = change switch
         {
-            "add-item" => await _act.AddItem(order, tea, 1),
-            "remove-item" => await _act.RemoveItem(order, l[1]),
-            "change-quantity" => await _act.ChangeQuantity(order, l[0], 2),
-            "apply-other-discount" => await _act.ApplyPercentDiscount(order, 20m),
-            "remove-discount" => await _act.RemoveDiscount(order),
-            "set-other-tip" => await _act.SetTip(order, 18m),
-            "remove-tip" => await _act.RemoveTip(order),
-            _ => await _act.SetPaymentMethod(order, PaymentMethod.Card),
+            "add-item" => await _act.AddItem(order.Id, tea, 1),
+            "remove-item" => await _act.RemoveItem(order.Id, l[1]),
+            "change-quantity" => await _act.ChangeQuantity(order.Id, l[0], 2),
+            "apply-other-discount" => await _act.ApplyPercentDiscount(order.Id, 20m),
+            "remove-discount" => await _act.RemoveDiscount(order.Id),
+            "set-other-tip" => await _act.SetTip(order.Id, 18m),
+            "remove-tip" => await _act.RemoveTip(order.Id),
+            _ => await _act.SetPaymentMethod(order.Id, PaymentMethod.Card),
         };
 
         Assert.True(result.IsSuccess);
@@ -235,11 +235,11 @@ public class SavedSplitHandlerTests
     {
         var order = _act.NewOrder(NycTax, CardSurcharge);
         var pho = OrderActions.Item("Pho", 9.50m);
-        await _act.AddItem(order, pho, 1);
+        await _act.AddItem(order.Id, pho, 1);
         var tea = await _act.AddPricedItem(order, 2.00m);
-        await _act.SaveSplit(order, Part(order.Items[0].Id), Part(tea));
+        await _act.SaveSplit(order.Id, Part(order.Items[0].Id), Part(tea));
 
-        await _act.AddItem(order, pho, 1);
+        await _act.AddItem(order.Id, pho, 1);
 
         Assert.Equal(2, order.Items.Count);
         Assert.Empty(order.SavedSplitParts);
@@ -265,16 +265,16 @@ public class SavedSplitHandlerTests
 
         var result = change switch
         {
-            "same-quantity" => await _act.ChangeQuantity(order, l[0], 1),
-            "same-discount" => await _act.ApplyPercentDiscount(order, 10.0m),
-            "remove-missing-discount" => await _act.RemoveDiscount(order),
-            "same-tip" => await _act.SetTip(order, 15m),
-            "remove-missing-tip" => await _act.RemoveTip(order),
-            _ => await _act.SetPaymentMethod(order, PaymentMethod.Cash),
+            "same-quantity" => await _act.ChangeQuantity(order.Id, l[0], 1),
+            "same-discount" => await _act.ApplyPercentDiscount(order.Id, 10.0m),
+            "remove-missing-discount" => await _act.RemoveDiscount(order.Id),
+            "same-tip" => await _act.SetTip(order.Id, 15m),
+            "remove-missing-tip" => await _act.RemoveTip(order.Id),
+            _ => await _act.SetPaymentMethod(order.Id, PaymentMethod.Cash),
         };
 
         Assert.True(result.IsSuccess);
-        var savedItemIds = await SavedItemIds(order);
+        var savedItemIds = await SavedItemIds(order.Id);
         Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
@@ -282,13 +282,13 @@ public class SavedSplitHandlerTests
     public async Task Same_fixed_discount_keeps_and_a_different_one_clears_the_saved_split()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
-        await _act.ApplyFixedDiscount(order, 5.00m);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        await _act.ApplyFixedDiscount(order.Id, 5.00m);
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
 
-        await _act.ApplyFixedDiscount(order, 5.00m);
+        await _act.ApplyFixedDiscount(order.Id, 5.00m);
         Assert.NotEmpty(order.SavedSplitParts);
 
-        await _act.ApplyFixedDiscount(order, 5.01m);
+        await _act.ApplyFixedDiscount(order.Id, 5.01m);
         Assert.Empty(order.SavedSplitParts);
     }
 
@@ -296,10 +296,10 @@ public class SavedSplitHandlerTests
     public async Task Switching_a_percent_discount_to_the_same_fixed_value_clears_the_saved_split()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
-        await _act.ApplyPercentDiscount(order, 5m);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        await _act.ApplyPercentDiscount(order.Id, 5m);
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
 
-        await _act.ApplyFixedDiscount(order, 5.00m);
+        await _act.ApplyFixedDiscount(order.Id, 5.00m);
 
         Assert.Empty(order.SavedSplitParts);
     }
@@ -308,10 +308,10 @@ public class SavedSplitHandlerTests
     public async Task A_rejected_change_keeps_the_saved_split()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
-        await _act.ApplyFixedDiscount(order, 50.00m);
-        await _act.SaveSplit(order, Part(l[0]), Part(l[1]));
+        await _act.ApplyFixedDiscount(order.Id, 50.00m);
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
 
-        var removeItemResult = await _act.RemoveItem(order, l[0]);
+        var removeItemResult = await _act.RemoveItem(order.Id, l[0]);
 
         Assert.Equal(ErrorCode.DiscountExceedsSubtotal, removeItemResult.Error!.Code);
 

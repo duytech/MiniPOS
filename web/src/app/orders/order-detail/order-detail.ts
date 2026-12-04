@@ -4,7 +4,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, concatMap, defer, map, merge, of, scan, startWith, switchMap } from 'rxjs';
 
-import { Order, OrderMenuItem, getStatusClass } from '../order.models';
+import { Order, getStatusClass } from '../order.models';
 import { OrderSplitSection } from '../order-split/order-split';
 import { OrdersApi } from '../orders-api';
 import { GENERIC_ERROR, getErrorMessage, isConflict, isNotFound } from '../api-error';
@@ -68,16 +68,16 @@ export class OrderDetail {
   protected readonly isOpen = computed(() => this.order()?.status === 'Open');
   protected readonly getStatusClass = getStatusClass;
 
-  protected removeItem(item: OrderMenuItem): void {
-    this.writes.next({ kind: 'remove', itemId: item.id });
+  protected removeItem(itemId: string): void {
+    this.writes.next({ kind: 'remove', itemId });
   }
 
-  protected increase(item: OrderMenuItem): void {
-    this.writes.next({ kind: 'step', itemId: item.id, step: 1 });
+  protected increase(itemId: string): void {
+    this.writes.next({ kind: 'step', itemId, step: 1 });
   }
 
-  protected decrease(item: OrderMenuItem): void {
-    this.writes.next({ kind: 'step', itemId: item.id, step: -1 });
+  protected decrease(itemId: string): void {
+    this.writes.next({ kind: 'step', itemId, step: -1 });
   }
 
   /** The split section saw a conflict (or its split vanished): show the latest order and say why. */

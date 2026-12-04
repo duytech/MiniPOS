@@ -19,7 +19,7 @@ public sealed class GetSplitHandler(IOrderRepository orders) : IQueryHandler<Get
             return Result.Fail<OrderSplitDto>(NotFoundErrors.Split(query.OrderId));
         }
 
-        var parts = OrderSplitting.Split(order, OrderSplitting.GetSavedSplitItemIds(order));
+        var parts = OrderSplitting.Split(order, OrderSplitting.GetSavedSplitItemIds(order.SavedSplitParts));
         return parts.IsSuccess ? Result.Ok(OrderSplitDto.From(parts.Data!)) : Result.Fail<OrderSplitDto>(parts.Error);
     }
 }

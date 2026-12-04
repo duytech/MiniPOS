@@ -525,3 +525,12 @@ Important design decisions: what, why, when. Newest first.
 - **Why:** the owner's choice: a variable for a `while` condition would need the `await` written twice, before the
   loop and again at the end of its body; a reassignment is one step per line like `var y = await x;`; naming the
   result before `&&`, `||` or `??` would change behavior by always running the call.
+
+## 2026-12-04: Coding standards rule 9: pass the property, not the whole object (#197)
+- **What:** a method that uses only one property of an object takes that property. Existing violations fixed in
+  `src/`, `web/` and `tests/` (e.g. `OrderRules.IsOpen(OrderStatus)`, `OrderActions` test helpers take `Guid orderId`).
+  Not covered: signatures fixed by an interface, override or framework; methods that pass the object on or call a
+  method on it; a Domain `Money` read only for `Amount`, since Domain signatures never take a raw `decimal`.
+  `Money.EnsureSameCurrency(Money, Money)` stays as is, at the owner's request.
+- **Why:** the owner's choice: the signature then shows what the method depends on, and a caller with only that value
+  can call it without building the whole object.

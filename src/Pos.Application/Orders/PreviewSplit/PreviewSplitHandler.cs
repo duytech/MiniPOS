@@ -15,7 +15,7 @@ public sealed class PreviewSplitHandler(IOrderRepository orders) : IQueryHandler
             return Result.Fail<OrderSplitDto>(NotFoundErrors.Order(query.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order))
+        if (!OrderRules.IsOpen(order.Status))
         {
             return Result.Fail<OrderSplitDto>(OrderErrors.NotOpen(order.Status));
         }

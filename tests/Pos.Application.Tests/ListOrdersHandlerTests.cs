@@ -17,10 +17,10 @@ public class ListOrdersHandlerTests
         var act = new OrderActions();
         var order = act.NewOrder();
         var pho = OrderActions.Item("Pho", 7.70m);
-        await act.AddItem(order, pho, 2); // 15.40
+        await act.AddItem(order.Id, pho, 2); // 15.40
         var icedTea = OrderActions.Item("Iced tea", 1.15m);
-        await act.AddItem(order, icedTea, 3); // 3.45
-        await act.AddItem(order, pho, 1, "no onions"); // 7.70
+        await act.AddItem(order.Id, icedTea, 3); // 3.45
+        await act.AddItem(order.Id, pho, 1, "no onions"); // 7.70
         _orders.Add(order);
         var query = new ListOrdersQuery(null, null, 1, 20);
 
