@@ -9,7 +9,7 @@ public static class OrderRules
     /// Items, discount, tip and payment method can only change while the order is open, and only an open order can be
     /// paid or cancelled: Paid and Cancelled are final. When it is not, fail with <see cref="OrderErrors.NotOpen"/>.
     /// </summary>
-    public static bool IsOpen(OrderStatus status) => status == OrderStatus.Open;
+    public static bool IsOpen(this Order order) => order.Status == OrderStatus.Open;
 
     /// <summary>
     /// A fixed discount can never be more than the subtotal. When it is, fail with

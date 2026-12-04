@@ -20,7 +20,7 @@ public sealed class SaveSplitHandler(IOrderRepository orders, ILogger<SaveSplitH
             return Result.Fail<OrderSplitDto>(NotFoundErrors.Order(command.OrderId));
         }
 
-        if (!OrderRules.IsOpen(order.Status))
+        if (!order.IsOpen())
         {
             return Result.Fail<OrderSplitDto>(OrderErrors.NotOpen(order.Status));
         }

@@ -146,10 +146,10 @@ A method that uses only one property of an object takes that property, not the w
 property; the method's signature then says what it really depends on. Not covered: a signature fixed by an interface,
 an override or a framework (`HandleAsync(command)`, a JSON converter's `Write`); a method that passes the object on to
 another method, or calls a method on it (`req.flush(...)`); a `Money` that is only read for its `Amount` in Domain,
-since Domain signatures never take a raw `decimal`.
+since Domain signatures never take a raw `decimal`; a Domain rule written as an extension method on the entity it
+describes (`OrderRules.IsOpen(this Order order)`, called as `order.IsOpen()`), since the call reads like the domain.
 
 | Do | Don't |
 |----|-------|
-| `OrderRules.IsOpen(order.Status)`<br>`static bool IsOpen(OrderStatus status) => status == OrderStatus.Open;` | `OrderRules.IsOpen(order)`<br>`static bool IsOpen(Order order) => order.Status == OrderStatus.Open;` |
 | `FindDiscountError(order, command.Amount)` | `FindDiscountError(order, command)` that reads only `command.Amount` |
 | `(click)="removeItem(item.id)"`, `removeItem(itemId: string)` | `(click)="removeItem(item)"`, `removeItem(item: OrderMenuItem)` that reads only `item.id` |
