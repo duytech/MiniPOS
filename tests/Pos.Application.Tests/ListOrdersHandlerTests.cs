@@ -6,13 +6,9 @@ namespace Pos.Application.Tests;
 
 public class ListOrdersHandlerTests
 {
-    private readonly FakeOrderRepository _orders = new();
-    private readonly ListOrdersHandler _handler;
-
-    public ListOrdersHandlerTests() => _handler = new ListOrdersHandler(_orders);
 
     [Fact]
-    public async Task Summary_total_is_the_domain_total_in_exact_cents()
+    public async Task ListOrders_OrderWithItems_SummaryTotalIsDomainTotal()
     {
         var act = new OrderActions();
         var order = act.NewOrder();
@@ -21,10 +17,12 @@ public class ListOrdersHandlerTests
         var icedTea = OrderActions.Item("Iced tea", 1.15m);
         await act.AddItem(order.Id, icedTea, 3); // 3.45
         await act.AddItem(order.Id, pho, 1, "no onions"); // 7.70
-        _orders.Add(order);
+        var orders = new FakeOrderRepository();
+        orders.Add(order);
+        var handler = new ListOrdersHandler(orders);
         var query = new ListOrdersQuery(null, null, 1, 20);
 
-        var handlerResult = await _handler.HandleAsync(query, CancellationToken.None);
+        var handlerResult = await handler.HandleAsync(query, CancellationToken.None);
         var result = handlerResult.Data!;
 
         var summary = Assert.Single(result.Items);
@@ -36,14 +34,16 @@ public class ListOrdersHandlerTests
     }
 
     [Fact]
-    public async Task Passes_status_parsed_search_and_paging_to_the_repository()
+    public async Task ListOrders_StatusSearchAndPaging_PassesThemToRepository()
     {
+        var orders = new FakeOrderRepository();
+        var handler = new ListOrdersHandler(orders);
         var query = new ListOrdersQuery("  #12 ", OrderStatus.Paid, 3, 10);
 
-        var handlerResult = await _handler.HandleAsync(query, CancellationToken.None);
+        var handlerResult = await handler.HandleAsync(query, CancellationToken.None);
         var result = handlerResult.Data!;
 
-        Assert.Equal((OrderStatus.Paid, new OrderSearch("#12", 12), 3, 10), _orders.LastList);
+        Assert.Equal((OrderStatus.Paid, new OrderSearch("#12", 12), 3, 10), orders.LastList);
         Assert.Equal(3, result.Page);
         Assert.Equal(10, result.PageSize);
     }
@@ -52,7 +52,12 @@ public class ListOrdersHandlerTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Blank_search_is_no_search(string? search) => Assert.Null(OrderSearch.Parse(search));
+    public void Parse_BlankSearch_ReturnsNull(string? search)
+    {
+        var parsed = OrderSearch.Parse(search);
+
+        Assert.Null(parsed);
+    }
 
     [Theory]
     [InlineData("12", 12)]
@@ -65,7 +70,7 @@ public class ListOrdersHandlerTests
     [InlineData("+12", null)]
     [InlineData("1 2", null)]
     [InlineData("99999999999", null)]
-    public void Search_is_also_an_order_number_only_when_it_is_a_whole_number(string search, int? number)
+    public void Parse_Search_IsOrderNumberOnlyWhenWholeNumber(string search, int? number)
     {
         var parsed = OrderSearch.Parse(search);
 

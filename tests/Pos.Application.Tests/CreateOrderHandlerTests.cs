@@ -10,7 +10,7 @@ public class CreateOrderHandlerTests
     private readonly OrderActions _act = new();
 
     [Fact]
-    public async Task New_order_is_open_empty_paid_in_cash_and_snapshots_the_rates()
+    public async Task CreateOrder_NoInput_CreatesOpenEmptyCashOrderWithSnapshottedRates()
     {
         _act.Time.Now = new DateTimeOffset(2026, 10, 26, 14, 30, 0, TimeSpan.FromHours(7));
         var handler = new CreateOrderHandler(_act.Orders, _act.Time,

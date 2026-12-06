@@ -8,7 +8,7 @@ public class RemoveOrderMenuItemHandlerTests
     private readonly OrderActions _act = new();
 
     [Fact]
-    public async Task Removing_an_item_keeps_the_other_items()
+    public async Task RemoveItem_OneOfTwoItems_KeepsTheOtherItem()
     {
         var order = _act.NewOrder();
         var burger = await _act.AddPricedItem(order, 12.99m, 2);
@@ -22,7 +22,7 @@ public class RemoveOrderMenuItemHandlerTests
     }
 
     [Fact]
-    public async Task Removing_the_last_item_leaves_the_order_open_and_empty()
+    public async Task RemoveItem_LastItem_LeavesOrderOpenAndEmpty()
     {
         var order = _act.NewOrder();
         var burger = await _act.AddPricedItem(order, 12.99m);
@@ -36,7 +36,7 @@ public class RemoveOrderMenuItemHandlerTests
     }
 
     [Fact]
-    public async Task Unknown_item_is_not_found_and_nothing_is_saved()
+    public async Task RemoveItem_UnknownItem_ReturnsNotFoundAndSavesNothing()
     {
         var order = _act.NewOrder();
         await _act.AddPricedItem(order, 12.99m);
@@ -50,25 +50,25 @@ public class RemoveOrderMenuItemHandlerTests
     }
 
     [Fact]
-    public async Task Percent_discount_follows_the_subtotal_after_an_item_is_removed_and_rounds_away_from_zero()
+    public async Task RemoveItem_PercentDiscount_FollowsNewSubtotalAndRoundsAwayFromZero()
     {
         var order = _act.NewOrder();
         await _act.AddPricedItem(order, 0.70m);
         var tea = await _act.AddPricedItem(order, 2.00m);
         var discountedResult = await _act.ApplyPercentDiscount(order.Id, 15m);
         var discounted = discountedResult.Data!;
-        Assert.Equal(Money.Usd(0.41m), discounted.Discount); // 15% of 2.70 = 0.405
 
         var totalsResult = await _act.RemoveItem(order.Id, tea);
         var totals = totalsResult.Data!;
 
+        Assert.Equal(Money.Usd(0.41m), discounted.Discount); // before the removal: 15% of 2.70 = 0.405
         Assert.Equal(Money.Usd(0.70m), totals.Subtotal);
         Assert.Equal(Money.Usd(0.11m), totals.Discount); // 15% of 0.70 = 0.105
         Assert.Equal(Money.Usd(0.59m), totals.Total);
     }
 
     [Fact]
-    public async Task Fixed_discount_equal_to_the_new_subtotal_allows_removing_an_item()
+    public async Task RemoveItem_FixedDiscountEqualToNewSubtotal_AllowsRemoving()
     {
         var order = _act.NewOrder();
         await _act.AddPricedItem(order, 7.70m);
@@ -83,7 +83,7 @@ public class RemoveOrderMenuItemHandlerTests
     }
 
     [Fact]
-    public async Task Fixed_discount_more_than_the_new_subtotal_rejects_removing_an_item()
+    public async Task RemoveItem_FixedDiscountAboveNewSubtotal_RejectsRemoving()
     {
         var order = _act.NewOrder();
         await _act.AddPricedItem(order, 7.70m);

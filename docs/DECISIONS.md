@@ -536,3 +536,30 @@ Important design decisions: what, why, when. Newest first.
 - **Why:** the owner's choice: the signature then shows what the method depends on, and a caller with only that value
   can call it without building the whole object. The extension exception is also the owner's choice: `order.IsOpen()`
   reads more naturally than `OrderRules.IsOpen(order.Status)`.
+
+## 2026-12-06: Unit test standards rule 1: unit tests follow Arrange – Act – Assert (#201)
+- **What:** unit test rules go in a new file, `docs/unit-test-standards.md`. Domain and Application unit tests have
+  Arrange, one Act and Assert, separated by blank lines, no `// Arrange` comments. The method under test is never
+  called inside `Assert.*` (coding standards rule 5's test exception no longer covers it). A test with two Acts is
+  split, into a `[Theory]` when only the input differs. Integration and web tests are not covered yet.
+- **Why:** the owner's choice: each test then shows at a glance what is set up, what is tested and what is checked;
+  blank lines keep the existing style and avoid ~240 comment lines.
+
+## 2026-12-06: Unit test standards rules 2–4: no logic, no shared setup, public API only (#201)
+- **What:** from the Microsoft unit testing best practices, three more rules in `docs/unit-test-standards.md`: no
+  `if`/`switch`/loop/`?:` in a test (a per-row call goes through a static dictionary of lambdas); objects built in
+  each test or through helpers, not in a test class constructor; tests call only public members. The direct tests of
+  `Money.RoundToNearestCent` and `Money.RoundDownToCent` are removed, since `OrderPricingTests` and `OrderSplitTests`
+  already cover both roundings with midpoint cases, and `InternalsVisibleTo` is removed from `Pos.Domain`.
+- **Why:** the owner's choice: a test without logic cannot hide a bug of its own; setup in the test shows what it
+  depends on; testing through the public API keeps tests valid when internals change.
+
+## 2026-12-06: Unit test standards rules 5–6: `Method_Scenario_ExpectedBehavior` names, no magic strings (#201)
+- **What:** the remaining two rules of the Microsoft unit testing best practices. All 158 unit test methods in
+  `tests/Pos.Domain.Tests` and `tests/Pos.Application.Tests` are renamed to `Method_Scenario_ExpectedBehavior`; a
+  handler test names the use case (`AddItem`), not `HandleAsync`. Repeated literals become `const`, property names
+  `nameof`, pass-through messages are read from `OrderErrors`, and `[Theory]` case keys are written once as dictionary
+  keys. Coding standards rule 1's test-name exemption now points to the new format for unit tests; integration and
+  web tests keep behavior sentences.
+- **Why:** the owner's choice: the name shows what is called, in which case, and what must happen, so a failing test
+  says where to look; a named value says why it matters and changes in one place.

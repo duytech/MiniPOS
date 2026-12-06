@@ -9,69 +9,49 @@ public class MoneyTests
     [InlineData("10.005")]
     [InlineData("0.125")]
     [InlineData("1.001")]
-    public void Rejects_amounts_that_are_not_whole_cents(string amount)
+    public void Usd_AmountNotWholeCents_Throws(string amount)
     {
         Assert.Throws<ArgumentException>(() => Money.Usd(decimal.Parse(amount, CultureInfo.InvariantCulture)));
     }
 
-    [Fact]
-    public void Normalizes_scale_to_two_decimals()
-    {
-        Assert.Equal("15.40", Money.Usd(15.4m).Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal("15.40", Money.Usd(15.400m).Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal(Money.Usd(15.4m), Money.Usd(15.400m));
-    }
-
     [Theory]
-    [InlineData("1.009", "1.00")]
-    [InlineData("1.005", "1.00")] // midpoint: rounds down, not away from zero
-    [InlineData("3.3333333333", "3.33")]
-    [InlineData("2.5", "2.50")]
-    [InlineData("0", "0.00")]
-    public void RoundDownToCent_rounds_down_to_whole_cents(string amount, string expected)
+    [InlineData("15.4")]
+    [InlineData("15.400")]
+    public void Usd_AmountWithOtherScale_NormalizesToTwoDecimals(string amount)
     {
         var value = decimal.Parse(amount, CultureInfo.InvariantCulture);
 
-        var rounded = Money.RoundDownToCent(value, Currency.USD);
+        var money = Money.Usd(value);
 
-        Assert.Equal(expected, rounded.Amount.ToString(CultureInfo.InvariantCulture));
-        Assert.Equal(Currency.USD, rounded.Currency);
-    }
-
-    [Theory]
-    [InlineData("0.505", "0.51")] // midpoint: away from zero, not to even (0.50)
-    [InlineData("0.515", "0.52")]
-    [InlineData("0.8875", "0.89")]
-    [InlineData("1.004", "1.00")]
-    [InlineData("2.5", "2.50")]
-    public void RoundToNearestCent_rounds_half_a_cent_away_from_zero(string amount, string expected)
-    {
-        var value = decimal.Parse(amount, CultureInfo.InvariantCulture);
-
-        var rounded = Money.RoundToNearestCent(value, Currency.USD);
-
-        Assert.Equal(expected, rounded.Amount.ToString(CultureInfo.InvariantCulture));
-        Assert.Equal(Currency.USD, rounded.Currency);
+        Assert.Equal("15.40", money.Amount.ToString(CultureInfo.InvariantCulture));
+        Assert.Equal(Money.Usd(15.40m), money);
     }
 
     [Fact]
-    public void Adds_exact_cents()
+    public void Add_TwoAmounts_ReturnsExactCents()
     {
         var sum = Money.Usd(0.10m) + Money.Usd(0.20m);
+
         Assert.Equal(Money.Usd(0.30m), sum);
     }
 
     [Fact]
-    public void Subtracts_exact_cents()
+    public void Subtract_TwoAmounts_ReturnsExactCents()
     {
         var difference = Money.Usd(0.30m) - Money.Usd(0.20m);
+
         Assert.Equal(Money.Usd(0.10m), difference);
     }
 
-    [Fact]
-    public void Multiplies_by_quantity_exactly()
+    [Theory]
+    [InlineData("1.15", "3.45")]
+    [InlineData("0.67", "2.01")]
+    public void Multiply_ByQuantity_ReturnsExactCents(string unitPrice, string expected)
     {
-        Assert.Equal(Money.Usd(3.45m), Money.Usd(1.15m) * 3);
-        Assert.Equal(Money.Usd(2.01m), Money.Usd(0.67m) * 3);
+        var price = Money.Usd(decimal.Parse(unitPrice, CultureInfo.InvariantCulture));
+
+        var total = price * 3;
+
+        Assert.Equal(Money.Usd(decimal.Parse(expected, CultureInfo.InvariantCulture)), total);
     }
 }

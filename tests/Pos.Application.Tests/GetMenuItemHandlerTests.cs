@@ -5,18 +5,16 @@ namespace Pos.Application.Tests;
 
 public class GetMenuItemHandlerTests
 {
-    private readonly FakeMenuItemRepository _menuItems = new();
-    private readonly GetMenuItemHandler _handler;
-
-    public GetMenuItemHandlerTests() => _handler = new GetMenuItemHandler(_menuItems);
 
     [Fact]
-    public async Task Returns_the_menu_item()
+    public async Task GetMenuItem_KnownId_ReturnsTheMenuItem()
     {
+        var menuItems = new FakeMenuItemRepository();
         var menuItem = OrderActions.Item("Pho", 7.70m);
-        _menuItems.Add(menuItem);
+        menuItems.Add(menuItem);
+        var handler = new GetMenuItemHandler(menuItems);
 
-        var handlerResult = await _handler.HandleAsync(new GetMenuItemQuery(menuItem.Id), CancellationToken.None);
+        var handlerResult = await handler.HandleAsync(new GetMenuItemQuery(menuItem.Id), CancellationToken.None);
         var result = handlerResult.Data!;
 
         Assert.Equal(menuItem.Id, result.Id);
@@ -25,9 +23,11 @@ public class GetMenuItemHandlerTests
     }
 
     [Fact]
-    public async Task Unknown_menu_item_is_not_found()
+    public async Task GetMenuItem_UnknownId_ReturnsMenuItemNotFound()
     {
-        var result = await _handler.HandleAsync(new GetMenuItemQuery(Guid.NewGuid()), CancellationToken.None);
+        var handler = new GetMenuItemHandler(new FakeMenuItemRepository());
+
+        var result = await handler.HandleAsync(new GetMenuItemQuery(Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal(ErrorCode.MenuItemNotFound, result.Error!.Code);
     }

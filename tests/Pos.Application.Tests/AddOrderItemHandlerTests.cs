@@ -11,13 +11,15 @@ public class AddOrderItemHandlerTests
     private static readonly MenuItem Burger = OrderActions.Item("Burger", 12.99m);
     private static readonly MenuItem Fries = OrderActions.Item("Fries", 3.35m);
 
+    private const string Notes = "no onions";
+    private const string ConflictMessage = "Changed.";
+
     private readonly OrderActions _act = new();
 
     [Fact]
-    public async Task Adds_the_item_at_the_menu_price_and_returns_domain_totals()
+    public async Task AddItem_NewItem_AddsAtMenuPriceAndReturnsTotals()
     {
         var order = _act.NewOrder();
-
         var pho = OrderActions.Item("Pho", 7.70m);
 
         var addItemResult = await _act.AddItem(order.Id, pho, 2);
@@ -33,7 +35,7 @@ public class AddOrderItemHandlerTests
     }
 
     [Fact]
-    public async Task Unknown_order_is_not_found()
+    public async Task AddItem_UnknownOrder_ReturnsOrderNotFound()
     {
         var result = await _act.AddItem(Guid.NewGuid(), Burger, 1);
 
@@ -42,10 +44,9 @@ public class AddOrderItemHandlerTests
     }
 
     [Fact]
-    public async Task Unknown_menu_item_is_not_found()
+    public async Task AddItem_UnknownMenuItem_ReturnsMenuItemNotFound()
     {
         var order = _act.NewOrder();
-
         var command = new AddOrderItemCommand(order.Id, Guid.NewGuid(), 1, null);
 
         var result = await new AddOrderItemHandler(_act.Orders, _act.MenuItems, _act.Logger<AddOrderItemHandler>())
@@ -56,73 +57,87 @@ public class AddOrderItemHandlerTests
     }
 
     [Fact]
-    public async Task Failed_save_is_logged_and_returned()
+    public async Task AddItem_SaveFails_LogsAndReturnsTheError()
     {
         var order = _act.NewOrder();
-        var conflict = new ConcurrentChangeException("Changed.", new InvalidOperationException());
+        var conflict = new ConcurrentChangeException(ConflictMessage, new InvalidOperationException());
         _act.Orders.SaveException = conflict;
 
         var result = await _act.AddItem(order.Id, Burger, 1);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCode.ConcurrentChange, result.Error.Code);
-        Assert.Equal("Changed.", result.Error.Message);
+        Assert.Equal(ConflictMessage, result.Error.Message);
         var log = Assert.Single(_act.Logs);
         Assert.Equal(LogLevel.Error, log.Level);
         Assert.Same(conflict, log.Exception);
     }
 
     [Fact]
-    public async Task Identical_item_increases_quantity()
+    public async Task AddItem_IdenticalItem_IncreasesQuantity()
     {
         var order = _act.NewOrder();
+        await _act.AddItem(order.Id, Burger, 1, Notes);
 
-        await _act.AddItem(order.Id, Burger, 1, "no onions");
-        var addItemResult = await _act.AddItem(order.Id, Burger, 2, "no onions");
+        var addItemResult = await _act.AddItem(order.Id, Burger, 2, Notes);
         var result = addItemResult.Data!;
 
         Assert.Equal(3, Assert.Single(order.Items).Quantity);
         Assert.Equal(Money.Usd(38.97m), result.Total);
     }
 
-    [Fact]
-    public async Task Notes_are_trimmed_and_blank_notes_count_as_no_notes()
+    [Theory]
+    [InlineData("   ")]
+    [InlineData("")]
+    public async Task AddItem_BlankNotes_CountsAsNoNotes(string notes)
     {
         var order = _act.NewOrder();
-
         await _act.AddItem(order.Id, Burger, 1, null);
-        await _act.AddItem(order.Id, Burger, 1, "   ");
-        await _act.AddItem(order.Id, Burger, 1, "");
-        await _act.AddItem(order.Id, Burger, 1, " no onions ");
 
-        Assert.Equal([3, 1], order.Items.Select(l => l.Quantity));
-        Assert.Equal([null, "no onions"], order.Items.Select(l => l.Notes));
+        await _act.AddItem(order.Id, Burger, 1, notes);
+
+        var item = Assert.Single(order.Items);
+        Assert.Equal(2, item.Quantity);
+        Assert.Null(item.Notes);
     }
 
     [Fact]
-    public async Task Different_notes_create_a_new_item()
+    public async Task AddItem_NotesWithSpaces_TrimsNotes()
     {
         var order = _act.NewOrder();
+        await _act.AddItem(order.Id, Burger, 1, Notes);
 
-        await _act.AddItem(order.Id, Burger, 1, "no onions");
+        await _act.AddItem(order.Id, Burger, 1, $" {Notes} ");
+
+        var item = Assert.Single(order.Items);
+        Assert.Equal(2, item.Quantity);
+        Assert.Equal(Notes, item.Notes);
+    }
+
+    [Fact]
+    public async Task AddItem_DifferentNotes_CreatesNewItem()
+    {
+        var order = _act.NewOrder();
+        await _act.AddItem(order.Id, Burger, 1, Notes);
+
         await _act.AddItem(order.Id, Burger, 1, null);
 
         Assert.Equal(2, order.Items.Count);
     }
 
     [Fact]
-    public async Task Different_menu_item_creates_a_new_item()
+    public async Task AddItem_DifferentMenuItem_CreatesNewItem()
     {
         var order = _act.NewOrder();
-
         await _act.AddItem(order.Id, Burger, 1);
+
         await _act.AddItem(order.Id, Fries, 1);
 
         Assert.Equal(2, order.Items.Count);
     }
 
     [Fact]
-    public async Task A_new_menu_price_creates_a_new_item_and_keeps_the_snapshotted_price()
+    public async Task AddItem_NewMenuPrice_CreatesNewItemAndKeepsOldPrice()
     {
         var order = _act.NewOrder();
         var pho = OrderActions.Item("Pho", 7.70m);
@@ -137,7 +152,7 @@ public class AddOrderItemHandlerTests
     }
 
     [Fact]
-    public async Task Item_quantity_overflow_is_an_error_and_nothing_is_saved()
+    public async Task AddItem_QuantityOverflow_ReturnsErrorAndSavesNothing()
     {
         var order = _act.NewOrder();
         await _act.AddItem(order.Id, Burger, int.MaxValue);

@@ -1,3 +1,4 @@
+using Pos.Application.Orders;
 using Pos.Domain.Common;
 using Pos.Domain.Orders;
 
@@ -56,37 +57,50 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task Saved_split_reads_back_with_exact_cents()
+    public async Task SaveSplit_TwoParts_ReturnsSplitWithExactCents()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
 
         var savedResult = await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
         var saved = savedResult.Data!;
-        var readResult = await _act.GetSplit(order.Id);
-        var read = readResult.Data!;
 
-        // Order tax 8.875% of 100.00 = 8.875 → 8.88 (midpoint, away from zero).
-        // Shares: 8.88 × 60/100 = 5.328 → 5.32, 8.88 × 40/100 = 3.552 → 3.55; leftover 0.01 to the 60.00 part.
         Assert.Equal(Money.Usd(8.88m), OrderPricing.CalculateTotals(order).Tax);
-        foreach (var split in new[] { saved, read })
-        {
-            Assert.Equal([Money.Usd(60.00m), Money.Usd(40.00m)], split.Parts.Select(p => p.Subtotal));
-            Assert.Equal([Money.Usd(5.33m), Money.Usd(3.55m)], split.Parts.Select(p => p.Tax));
-            Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], split.Parts.Select(p => p.Total));
-            Assert.Equal([[l[0]], [l[1]]], split.Parts.Select(p => p.ItemIds));
-        }
+        AssertSixtyFortySplit(saved, l);
     }
 
     [Fact]
-    public async Task Saved_split_shares_discount_surcharge_tax_and_tip()
+    public async Task GetSplit_SavedSplit_ReturnsItWithExactCents()
+    {
+        var (order, l) = await OrderWithSavedSplit();
+
+        var readResult = await _act.GetSplit(order.Id);
+        var read = readResult.Data!;
+
+        AssertSixtyFortySplit(read, l);
+    }
+
+    /// <summary>
+    /// Order tax 8.875% of 100.00 = 8.875 → 8.88 (midpoint, away from zero).
+    /// Shares: 8.88 × 60/100 = 5.328 → 5.32, 8.88 × 40/100 = 3.552 → 3.55; leftover 0.01 to the 60.00 part.
+    /// </summary>
+    private static void AssertSixtyFortySplit(OrderSplitDto split, Guid[] l)
+    {
+        Assert.Equal([Money.Usd(60.00m), Money.Usd(40.00m)], split.Parts.Select(p => p.Subtotal));
+        Assert.Equal([Money.Usd(5.33m), Money.Usd(3.55m)], split.Parts.Select(p => p.Tax));
+        Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], split.Parts.Select(p => p.Total));
+        Assert.Equal([[l[0]], [l[1]]], split.Parts.Select(p => p.ItemIds));
+    }
+
+    [Fact]
+    public async Task GetSplit_AllAdjustments_SharesEachSeparately()
     {
         var (order, l) = await OrderWithItems(6.00m, 4.00m);
         await _act.ApplyPercentDiscount(order.Id, 15m);
         await _act.SetPaymentMethod(order.Id, PaymentMethod.Card);
         await _act.SetTip(order.Id, 18m);
         await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
-
         var totals = OrderPricing.CalculateTotals(order);
+
         var partsResult = await _act.GetSplit(order.Id);
         var parts = partsResult.Data!.Parts;
 
@@ -103,7 +117,7 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task Preview_prices_the_split_without_saving_it()
+    public async Task PreviewSplit_TwoParts_PricesSplitWithoutSaving()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
 
@@ -115,19 +129,27 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task No_saved_split_is_not_found()
+    public async Task GetSplit_NoSavedSplit_ReturnsSplitNotFound()
     {
         var (order, _) = await OrderWithItems(60.00m, 40.00m);
 
         var getResult = await _act.GetSplit(order.Id);
-        var removeResult = await _act.RemoveSplit(order.Id);
 
         Assert.Equal(ErrorCode.SplitNotFound, getResult.Error!.Code);
+    }
+
+    [Fact]
+    public async Task RemoveSplit_NoSavedSplit_ReturnsSplitNotFound()
+    {
+        var (order, _) = await OrderWithItems(60.00m, 40.00m);
+
+        var removeResult = await _act.RemoveSplit(order.Id);
+
         Assert.Equal(ErrorCode.SplitNotFound, removeResult.Error!.Code);
     }
 
     [Fact]
-    public async Task A_second_save_replaces_the_first()
+    public async Task SaveSplit_SavedSplit_ReplacesIt()
     {
         var (order, l) = await OrderWithItems(1.00m, 2.00m, 3.00m);
         var secondAndThird = Part(l[1], l[2]);
@@ -143,10 +165,9 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task An_invalid_split_is_not_saved_and_keeps_the_saved_one()
+    public async Task SaveSplit_InvalidSplit_ReturnsErrorAndKeepsSavedSplit()
     {
         var (order, l) = await OrderWithSavedSplit();
-
         var onePart = Part(l[0], l[1]);
 
         var saveResult = await _act.SaveSplit(order.Id, onePart);
@@ -157,81 +178,117 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task Remove_clears_the_saved_split()
+    public async Task RemoveSplit_SavedSplit_ClearsIt()
     {
         var (order, _) = await OrderWithSavedSplit();
 
         var removeResult = await _act.RemoveSplit(order.Id);
 
         Assert.True(removeResult.Data!);
-
         Assert.Empty(order.SavedSplitParts);
     }
 
     [Theory]
     [InlineData(OrderStatus.Paid)]
     [InlineData(OrderStatus.Cancelled)]
-    public async Task Saved_split_can_still_be_read_after_the_order_is_closed(OrderStatus status)
+    public async Task GetSplit_ClosedOrder_ReturnsSavedSplit(OrderStatus status)
     {
         var (order, _) = await OrderWithSavedSplit();
-
         await _act.Close(order.Id, status);
 
         var splitResult = await _act.GetSplit(order.Id);
+
         Assert.Equal([Money.Usd(65.33m), Money.Usd(43.55m)], splitResult.Data!.Parts.Select(p => p.Total));
     }
 
     [Theory]
     [InlineData(OrderStatus.Paid)]
     [InlineData(OrderStatus.Cancelled)]
-    public async Task Save_preview_and_remove_need_an_open_order(OrderStatus status)
+    public async Task SaveSplit_ClosedOrder_ReturnsOrderNotOpen(OrderStatus status)
     {
         var (order, l) = await OrderWithSavedSplit();
         await _act.Close(order.Id, status);
-        var expected = $"The order is {status}; only an open order can be changed.";
 
         var saveResult = await _act.SaveSplit(order.Id, Part(l[1]), Part(l[0]));
-        var previewResult = await _act.PreviewSplit(order.Id, Part(l[1]), Part(l[0]));
-        var removeResult = await _act.RemoveSplit(order.Id);
 
-        Assert.Equal(expected, saveResult.Error!.Message);
-        Assert.Equal(expected, previewResult.Error!.Message);
-        Assert.Equal(expected, removeResult.Error!.Message);
+        Assert.Equal(OrderErrors.NotOpen(status).Message, saveResult.Error!.Message);
         var savedItemIds = await SavedItemIds(order.Id);
         Assert.Equal([[l[0]], [l[1]]], savedItemIds);
     }
 
-    public static TheoryData<string> RealChanges =>
-    [
-        "add-item", "remove-item", "change-quantity", "apply-other-discount", "remove-discount", "set-other-tip",
-        "remove-tip", "set-other-payment-method",
-    ];
+    [Theory]
+    [InlineData(OrderStatus.Paid)]
+    [InlineData(OrderStatus.Cancelled)]
+    public async Task PreviewSplit_ClosedOrder_ReturnsOrderNotOpen(OrderStatus status)
+    {
+        var (order, l) = await OrderWithSavedSplit();
+        await _act.Close(order.Id, status);
+
+        var previewResult = await _act.PreviewSplit(order.Id, Part(l[1]), Part(l[0]));
+
+        Assert.Equal(OrderErrors.NotOpen(status).Message, previewResult.Error!.Message);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Paid)]
+    [InlineData(OrderStatus.Cancelled)]
+    public async Task RemoveSplit_ClosedOrder_ReturnsOrderNotOpen(OrderStatus status)
+    {
+        var (order, l) = await OrderWithSavedSplit();
+        await _act.Close(order.Id, status);
+
+        var removeResult = await _act.RemoveSplit(order.Id);
+
+        Assert.Equal(OrderErrors.NotOpen(status).Message, removeResult.Error!.Message);
+        var savedItemIds = await SavedItemIds(order.Id);
+        Assert.Equal([[l[0]], [l[1]]], savedItemIds);
+    }
+
+    /// <summary>Real changes of an order made by <see cref="OrderWithAdjustmentsAndSavedSplit"/>.</summary>
+    private static readonly Dictionary<string, Func<OrderActions, Guid, Guid[], Task<Result<OrderDto>>>> RealChangeActions = new()
+    {
+        ["add-item"] = (act, orderId, _) => act.AddItem(orderId, OrderActions.Item("Tea", 2.00m), 1),
+        ["remove-item"] = (act, orderId, l) => act.RemoveItem(orderId, l[1]),
+        ["change-quantity"] = (act, orderId, l) => act.ChangeQuantity(orderId, l[0], 2),
+        ["apply-other-discount"] = (act, orderId, _) => act.ApplyPercentDiscount(orderId, 20m),
+        ["remove-discount"] = (act, orderId, _) => act.RemoveDiscount(orderId),
+        ["set-other-tip"] = (act, orderId, _) => act.SetTip(orderId, 18m),
+        ["remove-tip"] = (act, orderId, _) => act.RemoveTip(orderId),
+        ["set-other-payment-method"] = (act, orderId, _) => act.SetPaymentMethod(orderId, PaymentMethod.Card),
+    };
+
+    /// <summary>Changes to the value <see cref="OrderWithAdjustmentsAndSavedSplit"/> already has.</summary>
+    private static readonly Dictionary<string, Func<OrderActions, Guid, Guid[], Task<Result<OrderDto>>>> SameValueActions = new()
+    {
+        ["same-quantity"] = (act, orderId, l) => act.ChangeQuantity(orderId, l[0], 1),
+        ["same-discount"] = (act, orderId, _) => act.ApplyPercentDiscount(orderId, 10.0m),
+        ["same-tip"] = (act, orderId, _) => act.SetTip(orderId, 15m),
+        ["same-payment-method"] = (act, orderId, _) => act.SetPaymentMethod(orderId, PaymentMethod.Cash),
+    };
+
+    /// <summary>Removing an adjustment that <see cref="OrderWithSavedSplit"/> does not have.</summary>
+    private static readonly Dictionary<string, Func<OrderActions, Guid, Task<Result<OrderDto>>>> RemoveMissingActions = new()
+    {
+        ["remove-missing-discount"] = (act, orderId) => act.RemoveDiscount(orderId),
+        ["remove-missing-tip"] = (act, orderId) => act.RemoveTip(orderId),
+    };
+
+    public static TheoryData<string> RealChanges => [.. RealChangeActions.Keys];
 
     [Theory]
     [MemberData(nameof(RealChanges))]
-    public async Task A_real_change_clears_the_saved_split(string change)
+    public async Task ChangeOrder_RealChange_ClearsSavedSplit(string change)
     {
         var (order, l) = await OrderWithAdjustmentsAndSavedSplit();
-        var tea = OrderActions.Item("Tea", 2.00m);
 
-        var result = change switch
-        {
-            "add-item" => await _act.AddItem(order.Id, tea, 1),
-            "remove-item" => await _act.RemoveItem(order.Id, l[1]),
-            "change-quantity" => await _act.ChangeQuantity(order.Id, l[0], 2),
-            "apply-other-discount" => await _act.ApplyPercentDiscount(order.Id, 20m),
-            "remove-discount" => await _act.RemoveDiscount(order.Id),
-            "set-other-tip" => await _act.SetTip(order.Id, 18m),
-            "remove-tip" => await _act.RemoveTip(order.Id),
-            _ => await _act.SetPaymentMethod(order.Id, PaymentMethod.Card),
-        };
+        var result = await RealChangeActions[change](_act, order.Id, l);
 
         Assert.True(result.IsSuccess);
         Assert.Empty(order.SavedSplitParts);
     }
 
     [Fact]
-    public async Task Adding_more_of_an_existing_item_clears_the_saved_split()
+    public async Task AddItem_MoreOfExistingItem_ClearsSavedSplit()
     {
         var order = _act.NewOrder(NycTax, CardSurcharge);
         var pho = OrderActions.Item("Pho", 9.50m);
@@ -245,33 +302,30 @@ public class SavedSplitHandlerTests
         Assert.Empty(order.SavedSplitParts);
     }
 
-    public static TheoryData<string> NoOps =>
-    [
-        "same-quantity", "same-discount", "remove-missing-discount", "same-tip", "remove-missing-tip",
-        "same-payment-method",
-    ];
+    public static TheoryData<string> SameValueChanges => [.. SameValueActions.Keys];
 
-    /// <summary>
-    /// "remove-missing-*" start from an order without that adjustment; the others from an order with a 10% discount,
-    /// a 15% tip and cash.
-    /// </summary>
     [Theory]
-    [MemberData(nameof(NoOps))]
-    public async Task A_no_op_keeps_the_saved_split(string change)
+    [MemberData(nameof(SameValueChanges))]
+    public async Task ChangeOrder_SameValue_KeepsSavedSplit(string change)
     {
-        var (order, l) = change.StartsWith("remove-missing-", StringComparison.Ordinal)
-            ? await OrderWithSavedSplit()
-            : await OrderWithAdjustmentsAndSavedSplit();
+        var (order, l) = await OrderWithAdjustmentsAndSavedSplit();
 
-        var result = change switch
-        {
-            "same-quantity" => await _act.ChangeQuantity(order.Id, l[0], 1),
-            "same-discount" => await _act.ApplyPercentDiscount(order.Id, 10.0m),
-            "remove-missing-discount" => await _act.RemoveDiscount(order.Id),
-            "same-tip" => await _act.SetTip(order.Id, 15m),
-            "remove-missing-tip" => await _act.RemoveTip(order.Id),
-            _ => await _act.SetPaymentMethod(order.Id, PaymentMethod.Cash),
-        };
+        var result = await SameValueActions[change](_act, order.Id, l);
+
+        Assert.True(result.IsSuccess);
+        var savedItemIds = await SavedItemIds(order.Id);
+        Assert.Equal([[l[0]], [l[1]]], savedItemIds);
+    }
+
+    public static TheoryData<string> RemovingMissingAdjustments => [.. RemoveMissingActions.Keys];
+
+    [Theory]
+    [MemberData(nameof(RemovingMissingAdjustments))]
+    public async Task ChangeOrder_RemoveMissingAdjustment_KeepsSavedSplit(string change)
+    {
+        var (order, l) = await OrderWithSavedSplit();
+
+        var result = await RemoveMissingActions[change](_act, order.Id);
 
         Assert.True(result.IsSuccess);
         var savedItemIds = await SavedItemIds(order.Id);
@@ -279,21 +333,31 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task Same_fixed_discount_keeps_and_a_different_one_clears_the_saved_split()
+    public async Task ApplyFixedDiscount_SameAmount_KeepsSavedSplit()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
         await _act.ApplyFixedDiscount(order.Id, 5.00m);
         await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
 
         await _act.ApplyFixedDiscount(order.Id, 5.00m);
+
         Assert.NotEmpty(order.SavedSplitParts);
+    }
+
+    [Fact]
+    public async Task ApplyFixedDiscount_DifferentAmount_ClearsSavedSplit()
+    {
+        var (order, l) = await OrderWithItems(60.00m, 40.00m);
+        await _act.ApplyFixedDiscount(order.Id, 5.00m);
+        await _act.SaveSplit(order.Id, Part(l[0]), Part(l[1]));
 
         await _act.ApplyFixedDiscount(order.Id, 5.01m);
+
         Assert.Empty(order.SavedSplitParts);
     }
 
     [Fact]
-    public async Task Switching_a_percent_discount_to_the_same_fixed_value_clears_the_saved_split()
+    public async Task ApplyFixedDiscount_PercentDiscountOfSameValue_ClearsSavedSplit()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
         await _act.ApplyPercentDiscount(order.Id, 5m);
@@ -305,7 +369,7 @@ public class SavedSplitHandlerTests
     }
 
     [Fact]
-    public async Task A_rejected_change_keeps_the_saved_split()
+    public async Task RemoveItem_RejectedChange_KeepsSavedSplit()
     {
         var (order, l) = await OrderWithItems(60.00m, 40.00m);
         await _act.ApplyFixedDiscount(order.Id, 50.00m);
@@ -314,7 +378,6 @@ public class SavedSplitHandlerTests
         var removeItemResult = await _act.RemoveItem(order.Id, l[0]);
 
         Assert.Equal(ErrorCode.DiscountExceedsSubtotal, removeItemResult.Error!.Code);
-
         Assert.NotEmpty(order.SavedSplitParts);
     }
 }
