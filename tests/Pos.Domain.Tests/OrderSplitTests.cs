@@ -12,6 +12,7 @@ public class OrderSplitTests
 {
     private static readonly Percentage NycTax = new(8.875m);
     private static readonly Percentage CardSurcharge = new(3m);
+    private const string TwoPartsNeededMessage = "A split needs at least two parts.";
 
     private static (Order Order, Guid[] ItemIds) OrderWithItems(Percentage taxRate, params decimal[] prices) =>
         TestOrders.WithItems(taxRate, CardSurcharge, prices);
@@ -19,7 +20,7 @@ public class OrderSplitTests
     private static Guid[] Part(params Guid[] itemIds) => itemIds;
 
     [Fact]
-    public void Leftover_cents_go_to_the_earlier_part_on_a_tie()
+    public void Split_TiedSubtotals_LeftoverCentsGoToEarlierPart()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 3.33m, 3.33m); // tax 8.875% of 9.99 = 0.8866 → 0.89
 
@@ -31,7 +32,7 @@ public class OrderSplitTests
     }
 
     [Fact]
-    public void Leftover_cent_goes_to_the_part_with_the_largest_subtotal()
+    public void Split_DifferentSubtotals_LeftoverCentGoesToLargestPart()
     {
         var (order, l) = OrderWithItems(NycTax, 1.00m, 2.33m); // tax 8.875% of 3.33 = 0.2955 → 0.30
 
@@ -43,7 +44,7 @@ public class OrderSplitTests
     }
 
     [Fact]
-    public void A_share_on_the_half_cent_rounds_down_and_no_part_goes_negative()
+    public void Split_ShareOnHalfCent_RoundsDownWithNoNegativePart()
     {
         var (order, l) = OrderWithItems(NycTax, 0.06m, 0.06m, 0.06m, 0.06m); // tax 8.875% of 0.24 = 0.0213 → 0.02
 
@@ -57,7 +58,7 @@ public class OrderSplitTests
     }
 
     [Fact]
-    public void A_half_cent_share_of_a_rounded_up_tax_also_rounds_down()
+    public void Split_HalfCentShareOfRoundedUpTax_RoundsDown()
     {
         var (order, l) = OrderWithItems(NycTax, 0.05m, 0.05m, 0.05m, 0.05m); // tax 8.875% of 0.20 = 0.01775 → 0.02
 
@@ -70,7 +71,7 @@ public class OrderSplitTests
     }
 
     [Fact]
-    public void Discount_surcharge_tax_and_tip_are_each_shared_separately()
+    public void Split_AllAdjustments_SharesEachSeparately()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 3.33m, 3.33m);
         order.DiscountRate = new Percentage(15m);
@@ -88,16 +89,21 @@ public class OrderSplitTests
         Assert.Equal(Money.Usd(11.05m), OrderPricing.CalculateTotals(order).Total);
     }
 
-    public static TheoryData<int, bool, bool> PricingCombinations()
+    /// <summary>
+    /// Every combination of no discount, a 15% discount or a fixed 1.00 discount; cash or card (surcharge); no tip or
+    /// an 18% tip.
+    /// </summary>
+    public static TheoryData<Percentage?, Money?, PaymentMethod, Percentage?> PricingCombinations()
     {
-        var data = new TheoryData<int, bool, bool>();
-        foreach (var discountKind in new[] { 0, 1, 2 })
+        var data = new TheoryData<Percentage?, Money?, PaymentMethod, Percentage?>();
+        (Percentage? Rate, Money? Amount)[] discounts = [(null, null), (new Percentage(15m), null), (null, Money.Usd(1.00m))];
+        foreach (var (discountRate, discountAmount) in discounts)
         {
-            foreach (var isCard in new[] { false, true })
+            foreach (var paymentMethod in new[] { PaymentMethod.Cash, PaymentMethod.Card })
             {
-                foreach (var hasTip in new[] { false, true })
+                foreach (var tipRate in new Percentage?[] { null, new Percentage(18m) })
                 {
-                    data.Add(discountKind, isCard, hasTip);
+                    data.Add(discountRate, discountAmount, paymentMethod, tipRate);
                 }
             }
         }
@@ -105,33 +111,21 @@ public class OrderSplitTests
         return data;
     }
 
-    /// <param name="discountKind">0 = none, 1 = 15% of subtotal, 2 = fixed 1.00.</param>
-    /// <param name="isCard">Pay by card, so the order has a surcharge.</param>
-    /// <param name="hasTip">Add an 18% tip.</param>
     [Theory]
     [MemberData(nameof(PricingCombinations))]
-    public void Parts_add_up_exactly_to_the_order(int discountKind, bool isCard, bool hasTip)
+    public void Split_AnyPricingCombination_PartsAddUpToOrder(
+        Percentage? discountRate, Money? discountAmount, PaymentMethod paymentMethod, Percentage? tipRate)
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 4.17m, 2.51m, 15.40m, 0.99m);
-        if (discountKind == 1)
-        {
-            order.DiscountRate = new Percentage(15m);
-        }
-        else if (discountKind == 2)
-        {
-            order.DiscountAmount = Money.Usd(1.00m);
-        }
-
-        order.PaymentMethod = isCard ? PaymentMethod.Card : PaymentMethod.Cash;
-        if (hasTip)
-        {
-            order.TipRate = new Percentage(18m);
-        }
-
+        order.DiscountRate = discountRate;
+        order.DiscountAmount = discountAmount;
+        order.PaymentMethod = paymentMethod;
+        order.TipRate = tipRate;
         Guid[][] itemIdsPerPart = [Part(l[0], l[2]), Part(l[1]), Part(l[3], l[4])];
+        var totals = OrderPricing.CalculateTotals(order);
+
         var parts = OrderSplitting.Split(order, itemIdsPerPart).Data!;
 
-        var totals = OrderPricing.CalculateTotals(order);
         Money Sum(Func<SplitPart, Money> amount) => parts.Aggregate(Money.Usd(0m), (sum, p) => sum + amount(p));
         Assert.Equal(totals.Subtotal, Sum(p => p.Subtotal));
         Assert.Equal(totals.Discount, Sum(p => p.Discount));
@@ -148,19 +142,18 @@ public class OrderSplitTests
             amount => Assert.True(amount.Amount >= 0m, $"Negative part amount {amount.Amount}.")));
 
     [Fact]
-    public void One_part_is_rejected()
+    public void Split_OnePart_ReturnsTwoPartsNeededError()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 4.17m);
-
         Guid[][] itemIdsPerPart = [Part(l[0], l[1])];
 
         var error = OrderSplitting.Split(order, itemIdsPerPart).Error!;
 
-        Assert.Equal("A split needs at least two parts.", error.Message);
+        Assert.Equal(TwoPartsNeededMessage, error.Message);
     }
 
     [Fact]
-    public void Every_item_must_be_in_a_part()
+    public void Split_ItemMissingFromParts_ReturnsEveryItemNeededError()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 4.17m, 2.51m);
 
@@ -170,38 +163,43 @@ public class OrderSplitTests
     }
 
     [Fact]
-    public void An_item_cannot_be_in_two_parts()
+    public void Split_ItemInTwoParts_ReturnsInvalidSplit()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m, 4.17m);
-
         Guid[][] itemIdsPerPart = [Part(l[0], l[1]), Part(l[1])];
 
-        Assert.Equal(ErrorCode.InvalidSplit, OrderSplitting.Split(order, itemIdsPerPart).Error!.Code);
+        var error = OrderSplitting.Split(order, itemIdsPerPart).Error!;
+
+        Assert.Equal(ErrorCode.InvalidSplit, error.Code);
     }
 
     [Fact]
-    public void An_item_from_another_order_is_rejected()
+    public void Split_ItemFromAnotherOrder_ReturnsItemNotOnOrder()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m);
 
-        Assert.Equal(ErrorCode.ItemNotOnOrder, OrderSplitting.Split(order, [Part(l[0]), Part(Guid.NewGuid())]).Error!.Code);
+        var error = OrderSplitting.Split(order, [Part(l[0]), Part(Guid.NewGuid())]).Error!;
+
+        Assert.Equal(ErrorCode.ItemNotOnOrder, error.Code);
     }
 
     [Fact]
-    public void An_empty_part_is_rejected()
+    public void Split_EmptyPart_ReturnsInvalidSplit()
     {
         var (order, l) = OrderWithItems(NycTax, 3.33m);
 
-        Assert.Equal(ErrorCode.InvalidSplit, OrderSplitting.Split(order, [Part(l[0]), Part()]).Error!.Code);
+        var error = OrderSplitting.Split(order, [Part(l[0]), Part()]).Error!;
+
+        Assert.Equal(ErrorCode.InvalidSplit, error.Code);
     }
 
     [Fact]
-    public void A_split_needs_at_least_two_parts()
+    public void Split_NoParts_ReturnsTwoPartsNeededError()
     {
         var (order, _) = OrderWithItems(NycTax, 3.33m);
 
         var error = OrderSplitting.Split(order, []).Error!;
 
-        Assert.Equal("A split needs at least two parts.", error.Message);
+        Assert.Equal(TwoPartsNeededMessage, error.Message);
     }
 }

@@ -7,14 +7,16 @@ public class ResultTests
     private static readonly Error Failure = new(ErrorCode.OrderNotOpen, "Closed.");
 
     [Fact]
-    public void Ok_has_no_error()
+    public void Ok_NoData_IsSuccessWithNoError()
     {
-        Assert.True(Result.Ok().IsSuccess);
-        Assert.Null(Result.Ok().Error);
+        var result = Result.Ok();
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Error);
     }
 
     [Fact]
-    public void Ok_with_data_has_the_data_and_no_error()
+    public void Ok_WithData_HasTheDataAndNoError()
     {
         var result = Result.Ok(5);
 
@@ -24,7 +26,7 @@ public class ResultTests
     }
 
     [Fact]
-    public void Ok_may_have_null_data()
+    public void Ok_NullData_IsSuccess()
     {
         var result = Result.Ok<string?>(null);
 
@@ -34,7 +36,7 @@ public class ResultTests
     }
 
     [Fact]
-    public void Fail_has_the_error()
+    public void Fail_NoDataType_HasTheError()
     {
         var result = Result.Fail(Failure);
 
@@ -43,7 +45,7 @@ public class ResultTests
     }
 
     [Fact]
-    public void Fail_with_data_type_has_the_error_and_no_data()
+    public void Fail_WithDataType_HasTheErrorAndNoData()
     {
         var result = Result.Fail<string>(Failure);
 

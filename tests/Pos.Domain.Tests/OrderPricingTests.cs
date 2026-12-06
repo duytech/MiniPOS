@@ -1,3 +1,4 @@
+using System.Globalization;
 using Pos.Domain.Common;
 using Pos.Domain.Orders;
 
@@ -20,24 +21,28 @@ public class OrderPricingTests
     }
 
     [Fact]
-    public void New_order_has_zero_totals()
+    public void CalculateTotals_NewOrder_ReturnsZeroTotals()
     {
-        var totals = OrderPricing.CalculateTotals(TestOrders.New());
+        var order = TestOrders.New();
+
+        var totals = OrderPricing.CalculateTotals(order);
 
         Assert.Equal(Money.Usd(0.00m), totals.Subtotal);
         Assert.Equal(Money.Usd(0.00m), totals.Total);
     }
 
     [Fact]
-    public void Item_total_is_unit_price_times_quantity()
+    public void CalculateItemTotal_UnitPriceAndQuantity_ReturnsPriceTimesQuantity()
     {
         var item = TestOrders.AddPricedItem(TestOrders.New(), 3.35m, 3);
 
-        Assert.Equal(Money.Usd(10.05m), OrderPricing.CalculateItemTotal(item));
+        var itemTotal = OrderPricing.CalculateItemTotal(item);
+
+        Assert.Equal(Money.Usd(10.05m), itemTotal);
     }
 
     [Fact]
-    public void Subtotal_is_the_sum_of_item_totals_and_total_equals_subtotal()
+    public void CalculateTotals_SeveralItems_SubtotalIsSumOfItemTotals()
     {
         var order = TestOrders.New();
         TestOrders.AddPricedItem(order, 12.99m, 2); // 25.98
@@ -50,69 +55,85 @@ public class OrderPricingTests
     }
 
     [Fact]
-    public void Sums_without_floating_point_drift()
+    public void CalculateTotals_TenAndTwentyCents_ReturnsThirtyCentsWithoutDrift()
     {
         var order = TestOrders.New();
         TestOrders.AddPricedItem(order, 0.10m);
         TestOrders.AddPricedItem(order, 0.20m);
 
-        Assert.Equal(Money.Usd(0.30m), OrderPricing.CalculateTotals(order).Total);
+        var totals = OrderPricing.CalculateTotals(order);
+
+        Assert.Equal(Money.Usd(0.30m), totals.Total);
     }
 
-    [Fact]
-    public void Subtotal_with_quantity_replaces_only_that_item_and_leaves_the_order_unchanged()
+    [Theory]
+    [InlineData(0, "10.03")]
+    [InlineData(1, "23.02")]
+    [InlineData(5, "74.98")] // 64.95 + 10.03
+    public void CalculateSubtotalWithQuantity_NewQuantity_ReplacesOnlyThatItem(int quantity, string expected)
     {
         var order = TestOrders.New();
         var burger = TestOrders.AddPricedItem(order, 12.99m, 2); // 25.98
         TestOrders.AddPricedItem(order, 10.03m);
 
-        Assert.Equal(Money.Usd(10.03m), OrderPricing.CalculateSubtotalWithQuantity(order, burger, 0));
-        Assert.Equal(Money.Usd(23.02m), OrderPricing.CalculateSubtotalWithQuantity(order, burger, 1));
-        Assert.Equal(Money.Usd(74.98m), OrderPricing.CalculateSubtotalWithQuantity(order, burger, 5)); // 64.95 + 10.03
+        var subtotal = OrderPricing.CalculateSubtotalWithQuantity(order, burger, quantity);
+
+        Assert.Equal(Money.Usd(decimal.Parse(expected, CultureInfo.InvariantCulture)), subtotal);
+    }
+
+    [Fact]
+    public void CalculateSubtotalWithQuantity_AnyQuantity_LeavesOrderUnchanged()
+    {
+        var order = TestOrders.New();
+        var burger = TestOrders.AddPricedItem(order, 12.99m, 2); // 25.98
+        TestOrders.AddPricedItem(order, 10.03m);
+
+        OrderPricing.CalculateSubtotalWithQuantity(order, burger, 5);
+
         Assert.Equal(2, burger.Quantity);
         Assert.Equal(Money.Usd(36.01m), OrderPricing.CalculateSubtotal(order));
     }
 
     [Fact]
-    public void Percent_discount_is_rounded_away_from_zero_at_the_midpoint()
+    public void CalculateTotals_PercentDiscountAtMidpoint_RoundsAwayFromZero()
     {
         var order = OrderWith(11.50m, Percentage.Zero);
-
         order.DiscountRate = new Percentage(15m); // 1.725
 
         var totals = OrderPricing.CalculateTotals(order);
+
         Assert.Equal(Money.Usd(1.73m), totals.Discount);
         Assert.Equal(Money.Usd(9.77m), totals.Total);
     }
 
     [Fact]
-    public void Fixed_discount_is_subtracted_exactly()
+    public void CalculateTotals_FixedDiscount_SubtractsExactly()
     {
         var order = OrderWith(11.50m, Percentage.Zero);
-
         order.DiscountAmount = Money.Usd(2.00m);
 
         var totals = OrderPricing.CalculateTotals(order);
+
         Assert.Equal(Money.Usd(2.00m), totals.Discount);
         Assert.Equal(Money.Usd(9.50m), totals.Total);
     }
 
     [Fact]
-    public void Discount_equal_to_subtotal_leaves_nothing_to_tax_or_tip()
+    public void CalculateTotals_DiscountEqualToSubtotal_LeavesNothingToTaxOrTip()
     {
         var order = OrderWith(11.50m, NycTax);
         order.TipRate = new Percentage(18m);
-
         order.DiscountAmount = Money.Usd(11.50m);
 
         var totals = OrderPricing.CalculateTotals(order);
+
         Assert.Equal(Money.Usd(0.00m), totals.Tax);
         Assert.Equal(Money.Usd(0.00m), totals.Tip);
         Assert.Equal(Money.Usd(0.00m), totals.Total);
     }
 
     [Fact]
-    public void Tax_is_rounded_to_cents()
+    public void CalculateTotals_Tax_RoundsToCents()
     {
         var order = OrderWith(10.00m, NycTax);
 
@@ -123,7 +144,7 @@ public class OrderPricingTests
     }
 
     [Fact]
-    public void Tax_is_rounded_away_from_zero_at_the_midpoint()
+    public void CalculateTotals_TaxAtMidpoint_RoundsAwayFromZero()
     {
         var order = OrderWith(12.00m, NycTax);
 
@@ -134,55 +155,55 @@ public class OrderPricingTests
     }
 
     [Fact]
-    public void Tax_base_is_the_subtotal_after_discount()
+    public void CalculateTotals_DiscountedOrder_TaxesSubtotalAfterDiscount()
     {
         var order = OrderWith(12.00m, NycTax);
-
         order.DiscountAmount = Money.Usd(2.00m); // tax base 10.00 → 0.8875
 
         var totals = OrderPricing.CalculateTotals(order);
+
         Assert.Equal(Money.Usd(0.89m), totals.Tax);
         Assert.Equal(Money.Usd(10.89m), totals.Total);
     }
 
     [Fact]
-    public void Tip_is_rounded_away_from_zero_at_the_midpoint()
+    public void CalculateTotals_TipAtMidpoint_RoundsAwayFromZero()
     {
         var order = OrderWith(12.30m, Percentage.Zero);
-
         order.TipRate = new Percentage(15m); // 1.845
 
         var totals = OrderPricing.CalculateTotals(order);
+
         Assert.Equal(Money.Usd(1.85m), totals.Tip);
         Assert.Equal(Money.Usd(14.15m), totals.Total);
     }
 
     [Fact]
-    public void Tip_base_is_pre_tax_so_the_tax_rate_does_not_change_the_tip()
+    public void CalculateTotals_TaxedOrder_TipsPreTaxAmount()
     {
-        var untaxed = OrderWith(12.00m, Percentage.Zero);
-        var taxed = OrderWith(12.00m, NycTax);
-        untaxed.TipRate = new Percentage(18m);
-        taxed.TipRate = new Percentage(18m);
+        var order = OrderWith(12.00m, NycTax);
+        order.TipRate = new Percentage(18m);
 
-        Assert.Equal(Money.Usd(2.16m), OrderPricing.CalculateTotals(untaxed).Tip);
-        Assert.Equal(Money.Usd(2.16m), OrderPricing.CalculateTotals(taxed).Tip);
-        Assert.Equal(Money.Usd(15.23m), OrderPricing.CalculateTotals(taxed).Total); // 12.00 + 1.07 + 2.16
+        var totals = OrderPricing.CalculateTotals(order);
+
+        Assert.Equal(Money.Usd(2.16m), totals.Tip); // 18% of 12.00; of 13.07 it would be 2.35
+        Assert.Equal(Money.Usd(15.23m), totals.Total); // 12.00 + 1.07 + 2.16
     }
 
     [Fact]
-    public void Tip_base_is_the_subtotal_after_discount()
+    public void CalculateTotals_DiscountedOrder_TipsSubtotalAfterDiscount()
     {
         var order = OrderWith(12.00m, Percentage.Zero);
         order.TipRate = new Percentage(18m);
-
         order.DiscountAmount = Money.Usd(2.00m); // tip base 10.00
 
-        Assert.Equal(Money.Usd(1.80m), OrderPricing.CalculateTotals(order).Tip);
+        var totals = OrderPricing.CalculateTotals(order);
+
+        Assert.Equal(Money.Usd(1.80m), totals.Tip);
     }
 
     [Fact]
-    public void Each_step_is_rounded_before_the_next_one_uses_it()
+    public void CalculateTotals_AllAdjustments_RoundsEachStepBeforeTheNext()
     {
         var order = OrderWith(5.00m, NycTax);
         order.DiscountRate = new Percentage(15m);

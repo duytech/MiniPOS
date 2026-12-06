@@ -19,7 +19,7 @@ public class OrderSplitEvenTests
     private static Money[] Usd(params decimal[] amounts) => amounts.Select(Money.Usd).ToArray();
 
     [Fact]
-    public void Leftover_cent_goes_to_the_first_part()
+    public void SplitEvenly_LeftoverCent_GoesToFirstPart()
     {
         var order = OrderWithItems(Percentage.Zero, 100.00m);
 
@@ -32,7 +32,7 @@ public class OrderSplitEvenTests
     }
 
     [Fact]
-    public void More_parts_than_cents_leaves_zero_parts()
+    public void SplitEvenly_MorePartsThanCents_LeavesZeroParts()
     {
         var order = OrderWithItems(Percentage.Zero, 0.05m);
 
@@ -42,7 +42,7 @@ public class OrderSplitEvenTests
     }
 
     [Fact]
-    public void A_share_on_the_half_cent_rounds_down_and_no_part_goes_negative()
+    public void SplitEvenly_ShareOnHalfCent_RoundsDownWithNoNegativePart()
     {
         var order = OrderWithItems(NycTax, 0.24m); // tax 8.875% of 0.24 = 0.0213 → 0.02
 
@@ -56,21 +56,22 @@ public class OrderSplitEvenTests
     }
 
     [Fact]
-    public void One_part_is_the_whole_order()
+    public void SplitEvenly_OnePart_ReturnsWholeOrder()
     {
         var order = OrderWithItems(NycTax, 3.33m, 3.33m, 3.33m);
         order.TipRate = new Percentage(18m);
         var totals = OrderPricing.CalculateTotals(order);
 
-        var part = Assert.Single(OrderSplitting.SplitEvenly(order, 1).Data!);
+        var parts = OrderSplitting.SplitEvenly(order, 1).Data!;
 
+        var part = Assert.Single(parts);
         Assert.Equal(
             (totals.Subtotal, totals.Discount, totals.Surcharge, totals.Tax, totals.Tip, totals.Total),
             (part.Subtotal, part.Discount, part.Surcharge, part.Tax, part.Tip, part.Total));
     }
 
     [Fact]
-    public void Discount_surcharge_tax_and_tip_are_each_divided_separately()
+    public void SplitEvenly_AllAdjustments_DividesEachSeparately()
     {
         var order = OrderWithItems(NycTax, 3.33m, 3.33m, 3.33m);
         order.DiscountRate = new Percentage(15m);
@@ -95,7 +96,7 @@ public class OrderSplitEvenTests
     [InlineData(6)]
     [InlineData(7)]
     [InlineData(11)]
-    public void Every_amount_of_the_parts_adds_up_to_the_order(int partCount)
+    public void SplitEvenly_AnyPartCount_PartsAddUpToOrder(int partCount)
     {
         var order = OrderWithItems(NycTax, 12.99m, 7.45m, 0.99m, 23.10m);
         order.DiscountRate = new Percentage(12.5m);
@@ -140,11 +141,13 @@ public class OrderSplitEvenTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Needs_at_least_one_part(int partCount)
+    public void SplitEvenly_FewerThanOnePart_ReturnsInvalidSplit(int partCount)
     {
         var order = OrderWithItems(NycTax, 10.00m);
 
-        Assert.Equal(ErrorCode.InvalidSplit, OrderSplitting.SplitEvenly(order, partCount).Error!.Code);
+        var error = OrderSplitting.SplitEvenly(order, partCount).Error!;
+
+        Assert.Equal(ErrorCode.InvalidSplit, error.Code);
     }
 
     private static Money Sum(IEnumerable<Money> amounts) =>

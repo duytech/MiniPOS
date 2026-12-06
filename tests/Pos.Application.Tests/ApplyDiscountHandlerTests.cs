@@ -16,7 +16,7 @@ public class ApplyDiscountHandlerTests
     }
 
     [Fact]
-    public async Task Fixed_discount_above_subtotal_is_rejected_and_not_stored()
+    public async Task ApplyFixedDiscount_AboveSubtotal_ReturnsErrorAndStoresNothing()
     {
         var order = await OrderWith(11.50m);
 
@@ -29,18 +29,27 @@ public class ApplyDiscountHandlerTests
     }
 
     [Fact]
-    public async Task Applying_a_discount_replaces_the_previous_one_and_it_can_be_removed()
+    public async Task ApplyPercentDiscount_ExistingFixedDiscount_ReplacesIt()
     {
         var order = await OrderWith(10.00m);
         await _act.ApplyFixedDiscount(order.Id, 2.00m);
 
         var replacedResult = await _act.ApplyPercentDiscount(order.Id, 10m);
         var replaced = replacedResult.Data!;
+
         Assert.Equal(Money.Usd(1.00m), replaced.Discount);
         Assert.Null(order.DiscountAmount);
+    }
+
+    [Fact]
+    public async Task RemoveDiscount_ExistingDiscount_RemovesIt()
+    {
+        var order = await OrderWith(10.00m);
+        await _act.ApplyPercentDiscount(order.Id, 10m);
 
         var removedResult = await _act.RemoveDiscount(order.Id);
         var removed = removedResult.Data!;
+
         Assert.Null(order.DiscountRate);
         Assert.Null(order.DiscountAmount);
         Assert.Equal(Money.Usd(10.00m), removed.Total);

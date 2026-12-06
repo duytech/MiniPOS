@@ -7,7 +7,8 @@ follow this file, not the surrounding code.
 
 Framework-required method names are exempt, such as Angular lifecycle hooks `ngOnInit` and `ngOnDestroy`. Also exempt:
 static factory methods that create a value (`Money.Zero`, `OrderDto.From`, `OrderErrors.NotOpen`), `[LoggerMessage]`
-log methods, and test method names, which read as behavior sentences.
+log methods, and test method names: unit tests follow `docs/unit-test-standards.md`
+(`Method_Scenario_ExpectedBehavior`), other tests read as behavior sentences.
 
 | Do | Don't |
 |----|-------|
@@ -76,10 +77,11 @@ Stay inline:
   `Result.Ok(OrderDto.From(order))`, `Result.Fail<OrderDto>(NotFoundErrors.Order(id))`.
 - A one-line LINQ chain passed to a DTO constructor or factory: `order.Items.Select(OrderMenuItemDto.From).ToList()`.
 - In a test assertion (`Assert.*`, `expect(...)`): one one-line call passed straight in, when none of its own arguments
-  is a long call: `Assert.Equal(Money.Usd(10.03m), OrderPricing.CalculateSubtotalWithQuantity(order, burger, 0))`,
+  is a long call: `Assert.Equal(3, Assert.Single(order.Items).Quantity)`,
   `Assert.Equal(Usd(33.34m, 33.33m, 33.33m), parts.Select(p => p.Total))`. Not inline:
-  `Assert.Equal(code, OrderSplitting.Split(order, [Part(a, b), Part(c)]).Error!.Code)`, since `Part(a, b)` is long.
-  An awaited call is never passed straight in: it follows rule 8.
+  `Assert.Equal(code, Sum(parts, [Part(a, b), Part(c)]))`, since `Part(a, b)` is long.
+  An awaited call is never passed straight in: it follows rule 8. The method under test is never passed straight in
+  either: it is the Act (`docs/unit-test-standards.md`).
 - RxJS operators inside `pipe(...)`; the pipeline itself, when passed on (e.g. to `toSignal`), is a long call.
 
 | Do | Don't |

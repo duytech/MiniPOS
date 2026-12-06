@@ -1,3 +1,4 @@
+using System.Globalization;
 using Pos.Domain.Common;
 using Pos.Domain.Orders;
 
@@ -6,26 +7,32 @@ namespace Pos.Domain.Tests;
 public class OrderRulesTests
 {
     [Fact]
-    public void An_open_order_can_change()
+    public void IsOpen_OpenOrder_ReturnsTrue()
     {
-        Assert.True(TestOrders.New().IsOpen());
+        var order = TestOrders.New();
+
+        var isOpen = order.IsOpen();
+
+        Assert.True(isOpen);
     }
 
     [Theory]
     [InlineData(OrderStatus.Paid)]
     [InlineData(OrderStatus.Cancelled)]
-    public void A_closed_order_cannot_change(OrderStatus status)
+    public void IsOpen_ClosedOrder_ReturnsFalse(OrderStatus status)
     {
         var order = TestOrders.New();
         order.Status = status;
 
-        Assert.False(order.IsOpen());
+        var isOpen = order.IsOpen();
+
+        Assert.False(isOpen);
     }
 
     [Theory]
     [InlineData(OrderStatus.Paid)]
     [InlineData(OrderStatus.Cancelled)]
-    public void The_not_open_error_names_the_status(OrderStatus status)
+    public void NotOpen_ClosedStatus_NamesTheStatus(OrderStatus status)
     {
         var error = OrderErrors.NotOpen(status);
 
@@ -33,22 +40,33 @@ public class OrderRulesTests
         Assert.Equal($"The order is {status}; only an open order can be changed.", error.Message);
     }
 
-    [Fact]
-    public void A_fixed_discount_up_to_the_subtotal_fits()
+    [Theory]
+    [InlineData("7.70", true)]
+    [InlineData("7.69", true)]
+    [InlineData("7.71", false)]
+    public void IsWithinSubtotal_FixedDiscount_IsTrueUpToTheSubtotal(string discount, bool isExpectedWithin)
     {
-        Assert.True(OrderRules.IsWithinSubtotal(Money.Usd(7.70m), Money.Usd(7.70m)));
-        Assert.True(OrderRules.IsWithinSubtotal(Money.Usd(7.69m), Money.Usd(7.70m)));
-        Assert.False(OrderRules.IsWithinSubtotal(Money.Usd(7.71m), Money.Usd(7.70m)));
+        var discountAmount = Money.Usd(decimal.Parse(discount, CultureInfo.InvariantCulture));
+
+        var isWithin = OrderRules.IsWithinSubtotal(discountAmount, Money.Usd(7.70m));
+
+        Assert.Equal(isExpectedWithin, isWithin);
     }
 
     [Fact]
-    public void A_fixed_discount_above_the_subtotal_names_the_change_that_would_cause_it()
+    public void DiscountExceedsSubtotal_DiscountAboveSubtotal_NamesBothAmounts()
     {
         var applying = OrderErrors.DiscountExceedsSubtotal(Money.Usd(7.71m), Money.Usd(7.70m));
-        var removing = OrderErrors.DiscountExceedsNewSubtotal("Removing the item", Money.Usd(7.71m), Money.Usd(7.70m));
 
         Assert.Equal(ErrorCode.DiscountExceedsSubtotal, applying.Code);
         Assert.Equal("A discount of 7.71 USD is more than the subtotal of 7.70 USD.", applying.Message);
+    }
+
+    [Fact]
+    public void DiscountExceedsNewSubtotal_ChangeLeavingSmallerSubtotal_NamesTheChange()
+    {
+        var removing = OrderErrors.DiscountExceedsNewSubtotal("Removing the item", Money.Usd(7.71m), Money.Usd(7.70m));
+
         Assert.Equal(ErrorCode.DiscountExceedsSubtotal, removing.Code);
         Assert.Equal(
             "Removing the item would leave a subtotal of 7.70 USD, less than the discount of 7.71 USD. " +
